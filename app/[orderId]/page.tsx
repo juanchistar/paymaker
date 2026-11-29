@@ -301,6 +301,18 @@ export default function PublicCheckoutPage() {
       }
 
       setOrder(result.updatedOrder);
+      if (result.updatedOrder.webhookUrl) {
+        void fetch("/api/webhooks/dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderId: result.updatedOrder.id,
+            txHash: confirmedHash,
+          }),
+        }).catch(() => {
+          // Non-blocking: order remains settled even if external webhook fails
+        });
+      }
       await wallet.refreshBalance();
       await refreshOnChainState();
     } catch (err) {
