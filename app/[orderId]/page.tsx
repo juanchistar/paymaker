@@ -23,12 +23,13 @@ import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
 import { useLanguage } from "@/lib/i18n";
-import { verifyOrderOnChain } from "@/lib/onchain";
+import { verifyOrderOnChain, verifyTxReceiptOnMinato } from "@/lib/onchain";
 import {
   NETWORK_LABEL,
   calculateSplit,
   formatDateTime,
   formatUsdc,
+  isOrderExpired,
   truncateAddress,
 } from "@/lib/orders";
 import {
@@ -93,6 +94,21 @@ export default function PublicCheckoutPage() {
 
   const hasEnoughAllowance =
     requiredAmountRaw > BigInt(0) && allowanceRaw >= requiredAmountRaw;
+
+  const isExpired = order ? isOrderExpired(order) : false;
+  const isSettled = Boolean(order && (order.status === "paid" || alreadyPaidOnChain));
+  const isPaymentLocked =
+    !order ||
+    isApproving ||
+    isSendingOnChain ||
+    isSettled ||
+    isExpired;
+
+  const effectiveStatus = isSettled
+    ? ("paid" as const)
+    : isExpired
+      ? ("expired" as const)
+      : ("pending" as const);
 
   const refreshOnChainState = useCallback(async () => {
     // 1. Verify real order state against Soneium Minato RPC (even before MetaMask connects)
@@ -159,8 +175,42 @@ export default function PublicCheckoutPage() {
     }, 1800);
   }
 
+  async function validateOrderBeforeTx(): Promise<PayMakerOrder | null> {
+    if (!order) return null;
+
+    // 1. Reconsultar en Supabase (public.paymaker_orders) antes de firmar/enviar tx
+    const latestOrder = (await fetchOrderById(order.id)) ?? order;
+    setOrder(latestOrder);
+
+    if (latestOrder.status === "paid") {
+      setTxError(t.checkout.errAlreadyPaid);
+      return null;
+    }
+    if (isOrderExpired(latestOrder)) {
+      setTxError(t.checkout.errOrderExpired);
+      return null;
+    }
+
+    // 2. Verificar en PayMakerRouter on-chain que no haya sido cobrada ya
+    const chainCheck = await verifyOrderOnChain(latestOrder.id);
+    if (chainCheck.isPaid) {
+      setAlreadyPaidOnChain(true);
+      const { updatedOrder } = await markOrderAsPaidRecord(latestOrder, {
+        txHash: chainCheck.txHash ?? latestOrder.txHash ?? "",
+        payerWallet: chainCheck.payerWallet ?? latestOrder.payerWallet ?? "",
+        paidAt: chainCheck.paidAt,
+      });
+      setOrder(updatedOrder);
+      setTxError(t.checkout.errAlreadyPaid);
+      return null;
+    }
+
+    return latestOrder;
+  }
+
   async function handleApproveMusdc() {
     if (
+      isPaymentLocked ||
       !window.ethereum ||
       !wallet.address ||
       !wallet.musdcAddress ||
@@ -173,6 +223,9 @@ export default function PublicCheckoutPage() {
     setTxError(null);
     setIsApproving(true);
     try {
+      const validOrder = await validateOrderBeforeTx();
+      if (!validOrder) return;
+
       const provider = new BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
       const token = new Contract(wallet.musdcAddress, MOCK_USDC_ABI, signer);
@@ -188,6 +241,7 @@ export default function PublicCheckoutPage() {
 
   async function handlePayOnChainMusdc() {
     if (
+      isPaymentLocked ||
       !order ||
       !window.ethereum ||
       !wallet.address ||
@@ -202,13 +256,17 @@ export default function PublicCheckoutPage() {
     setTxError(null);
     setIsSendingOnChain(true);
     try {
+      // Re-validar estado en public.paymaker_orders y on-chain antes de enviar tx
+      const validOrder = await validateOrderBeforeTx();
+      if (!validOrder) return;
+
       const provider = new BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
       const router = new Contract(routerAddress, PAYMAKER_ROUTER_ABI, signer);
       const tx = await router.payOrder(
         orderIdBytes32,
         wallet.musdcAddress,
-        order.merchantWallet,
+        validOrder.merchantWallet,
         requiredAmountRaw
       );
       const receipt = await tx.wait();
@@ -217,11 +275,32 @@ export default function PublicCheckoutPage() {
       }
       const confirmedHash = (receipt.hash ?? tx.hash) as string;
 
-      const { updatedOrder } = await markOrderAsPaidRecord(order, {
+      // Verificar recibo en Soneium Minato RPC (status === 1 y destino PayMakerRouter)
+      const rpcCheck = await verifyTxReceiptOnMinato(
+        confirmedHash,
+        routerAddress
+      );
+      if (!rpcCheck.valid) {
+        throw new Error(t.checkout.errTxVerification);
+      }
+
+      // Actualizar a 'paid' solo si el estado previo sigue siendo 'pending' y txHash no está usado
+      const result = await markOrderAsPaidRecord(validOrder, {
         txHash: confirmedHash,
         payerWallet: wallet.address,
       });
-      setOrder(updatedOrder);
+
+      if (result.conflictReason === "TX_ALREADY_USED") {
+        setTxError(t.checkout.errDuplicateTx);
+        return;
+      }
+      if (result.conflictReason === "ORDER_NOT_PENDING") {
+        setOrder(result.updatedOrder);
+        setTxError(t.checkout.errAlreadyPaid);
+        return;
+      }
+
+      setOrder(result.updatedOrder);
       await wallet.refreshBalance();
       await refreshOnChainState();
     } catch (err) {
@@ -312,7 +391,7 @@ export default function PublicCheckoutPage() {
                   </p>
                 </div>
                 <StatusBadge
-                  status={alreadyPaidOnChain ? "paid" : order.status}
+                  status={effectiveStatus}
                   size="md"
                 />
               </div>
@@ -393,7 +472,7 @@ export default function PublicCheckoutPage() {
                 </div>
 
                 {/* STATE: PENDING (ON-CHAIN ONLY) */}
-                {order.status === "pending" && !alreadyPaidOnChain && (
+                {effectiveStatus === "pending" && (
                   <div className="mt-6">
                     <div className="rounded-2xl border border-usdc/25 bg-usdc/[0.05] p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -556,7 +635,7 @@ export default function PublicCheckoutPage() {
                 )}
 
                 {/* STATE: EXPIRED */}
-                {order.status === "expired" && !alreadyPaidOnChain && (
+                {effectiveStatus === "expired" && (
                   <div className="mt-6 space-y-2 rounded-2xl border border-rose-400/25 bg-rose-400/[0.07] p-5 text-center">
                     <p className="text-sm font-medium text-rose-200">
                       {t.checkout.expiredTitle}
@@ -568,7 +647,7 @@ export default function PublicCheckoutPage() {
                 )}
 
                 {/* STATE: PAID / SETTLED -> ON-CHAIN RECEIPT */}
-                {(order.status === "paid" || alreadyPaidOnChain) && (
+                {effectiveStatus === "paid" && (
                   <div className="mt-6 space-y-4">
                     <div className="rounded-2xl border border-brand/35 bg-brand/[0.08] p-5">
                       <div className="flex items-start gap-3">

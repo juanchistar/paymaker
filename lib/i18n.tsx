@@ -222,6 +222,10 @@ export interface Translations {
     errApprove: string;
     errReverted: string;
     errPayOrder: string;
+    errAlreadyPaid: string;
+    errOrderExpired: string;
+    errTxVerification: string;
+    errDuplicateTx: string;
     receiptTitle: string;
     receiptOrder: string;
     receiptConcept: string;
@@ -510,6 +514,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       errApprove: "No se pudo aprobar el gasto de mUSDC.",
       errReverted: "La transacción fue revertida on-chain en Soneium Minato.",
       errPayOrder: "Error al ejecutar payOrder en PayMakerRouter.",
+      errAlreadyPaid:
+        "Esta orden ya fue liquidada previamente. Pago bloqueado para evitar duplicados.",
+      errOrderExpired:
+        "Esta orden venció y ya no acepta pagos on-chain.",
+      errTxVerification:
+        "No se pudo verificar el éxito de la transacción en Soneium Minato.",
+      errDuplicateTx:
+        "Este hash de transacción ya fue utilizado en otra orden registrada.",
       receiptTitle: "PayMaker — Recibo On-Chain (Soneium Minato)",
       receiptOrder: "Orden",
       receiptConcept: "Concepto",
@@ -796,6 +808,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       errApprove: "Could not approve mUSDC spending.",
       errReverted: "Transaction reverted on-chain on Soneium Minato.",
       errPayOrder: "Error executing payOrder on PayMakerRouter.",
+      errAlreadyPaid:
+        "This order has already been settled. Payment blocked to prevent duplicates.",
+      errOrderExpired:
+        "This order has expired and no longer accepts on-chain payments.",
+      errTxVerification:
+        "Could not verify transaction success on Soneium Minato.",
+      errDuplicateTx:
+        "This transaction hash is already linked to another order.",
       receiptTitle: "PayMaker — On-Chain Receipt (Soneium Minato)",
       receiptOrder: "Order",
       receiptConcept: "Description",

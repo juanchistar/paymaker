@@ -57,6 +57,15 @@ export function formatDateTime(iso?: string, locale: "es" | "en" = "es"): string
   }
 }
 
+export function isOrderExpired(
+  order: Pick<PayMakerOrder, "status" | "expiresAt">,
+  nowMs = Date.now()
+): boolean {
+  if (order.status === "expired") return true;
+  const expiresMs = Date.parse(order.expiresAt);
+  return Number.isFinite(expiresMs) && expiresMs < nowMs;
+}
+
 export function generateNextOrderId(existingOrders: PayMakerOrder[]): string {
   let maxNum = 1000;
   for (const order of existingOrders) {

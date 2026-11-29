@@ -82,6 +82,52 @@ export async function verifyOrderOnChain(
 }
 
 /**
+ * Verifica directamente vía RPC de Soneium Minato (Chain ID 1946) que un txHash
+ * exista en la red, haya tenido éxito (status === 1) y corresponda al router esperado.
+ */
+export async function verifyTxReceiptOnMinato(
+  txHash: string,
+  expectedRouterAddress?: string
+): Promise<{ valid: boolean; reason?: string }> {
+  if (!txHash) {
+    return { valid: false, reason: "Missing transaction hash." };
+  }
+
+  try {
+    const provider = getReadOnlyProvider();
+    const receipt = await provider.getTransactionReceipt(txHash);
+    if (!receipt) {
+      return {
+        valid: false,
+        reason: "Transaction receipt not found on Soneium Minato.",
+      };
+    }
+    if (receipt.status !== 1) {
+      return {
+        valid: false,
+        reason: "Transaction reverted on Soneium Minato.",
+      };
+    }
+    if (
+      expectedRouterAddress &&
+      receipt.to &&
+      receipt.to.toLowerCase() !== expectedRouterAddress.toLowerCase()
+    ) {
+      return {
+        valid: false,
+        reason: "Transaction target does not match PayMakerRouter.",
+      };
+    }
+    return { valid: true };
+  } catch {
+    return {
+      valid: false,
+      reason: "Could not verify transaction receipt on Soneium Minato RPC.",
+    };
+  }
+}
+
+/**
  * Reconcilia el listado de órdenes contra el estado real de PayMakerRouter en Soneium Minato
  * y actualiza expiración real por timestamp sin mutar liquidaciones ficticias.
  */
