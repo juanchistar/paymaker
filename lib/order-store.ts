@@ -28,9 +28,33 @@ interface SupabaseOrderRow {
   updated_at: string | null;
 }
 
+interface SupabaseLikeError {
+  message?: string;
+  details?: string | null;
+  hint?: string | null;
+  code?: string;
+}
+
+function logSupabaseError(context: string, error: SupabaseLikeError): void {
+  console.error(`[Supabase:${context}]`, {
+    message: error.message ?? "Unknown Supabase error",
+    details: error.details ?? null,
+    hint: error.hint ?? null,
+    code: error.code ?? null,
+  });
+}
+
 function normalizeStatus(raw: string): OrderStatus {
   if (raw === "paid" || raw === "expired" || raw === "pending") return raw;
   return "pending";
+}
+
+function toIsoStringOrNow(raw: string | undefined): string {
+  if (!raw) return new Date().toISOString();
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed)
+    ? new Date(parsed).toISOString()
+    : new Date().toISOString();
 }
 
 function deriveExpirationLabel(createdAt: string, expiresAt: string): string {
@@ -44,6 +68,29 @@ function deriveExpirationLabel(createdAt: string, expiresAt: string): string {
     Math.abs(opt.ms - diffMs) < Math.abs(best.ms - diffMs) ? opt : best
   );
   return closest.label;
+}
+
+function orderToUpsertPayload(order: PayMakerOrder) {
+  const split = calculateSplit(order.amountUsdc);
+  const isPaid = order.status === "paid";
+  return {
+    id: order.id.trim(),
+    concept: order.concept.trim(),
+    amount_usdc: Number(order.amountUsdc),
+    merchant_wallet: order.merchantWallet.trim(),
+    webhook_url: order.webhookUrl?.trim() || null,
+    expires_at: toIsoStringOrNow(order.expiresAt),
+    status: order.status,
+    tx_hash: order.txHash?.trim() || null,
+    payer_wallet: order.payerWallet?.trim() || null,
+    merchant_amount: split.merchantAmount,
+    fee_amount: split.feeAmount,
+    chain_id: SONEIUM_MINATO_CHAIN_ID,
+    created_at: toIsoStringOrNow(order.createdAt),
+    updated_at: isPaid
+      ? toIsoStringOrNow(order.paidAt)
+      : toIsoStringOrNow(order.createdAt),
+  };
 }
 
 function rowToOrder(row: SupabaseOrderRow): PayMakerOrder {
@@ -122,7 +169,7 @@ export function createOrder(
 
   const order: PayMakerOrder = {
     id: generateNextOrderId(currentOrders),
-    amountUsdc: input.amountUsdc,
+    amountUsdc: Number(input.amountUsdc),
     concept: input.concept.trim(),
     merchantWallet: input.merchantWallet.trim(),
     webhookUrl: input.webhookUrl?.trim() || undefined,
@@ -174,7 +221,12 @@ export async function fetchOrders(): Promise<PayMakerOrder[]> {
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (error || !data) {
+    if (error) {
+      logSupabaseError("fetchOrders", error);
+      return cached;
+    }
+
+    if (!data) {
       return cached;
     }
 
@@ -183,14 +235,15 @@ export async function fetchOrders(): Promise<PayMakerOrder[]> {
       .filter((o) => Boolean(o.id));
     saveOrders(remoteOrders);
     return remoteOrders;
-  } catch {
+  } catch (err) {
+    console.error("[Supabase:fetchOrders]", err);
     return cached;
   }
 }
 
 /**
- * Consulta una orden por id en public.paymaker_orders (Supabase),
- * con fallback a localStorage si no hay conexión o configuración.
+ * Consulta una orden por id en public.paymaker_orders (Supabase) usando maybeSingle().
+ * Si existe en localStorage pero no en Supabase, hace upsert para sincronizarla.
  */
 export async function fetchOrderById(
   orderId: string
@@ -207,7 +260,20 @@ export async function fetchOrderById(
       .eq("id", cleanId)
       .maybeSingle();
 
-    if (error || !data) {
+    if (error) {
+      logSupabaseError("fetchOrderById", error);
+      return cached;
+    }
+
+    if (!data) {
+      if (cached) {
+        const { error: upsertErr } = await supabase
+          .from(TABLE_NAME)
+          .upsert(orderToUpsertPayload(cached), { onConflict: "id" });
+        if (upsertErr) {
+          logSupabaseError("fetchOrderById:upsertCached", upsertErr);
+        }
+      }
       return cached;
     }
 
@@ -218,7 +284,8 @@ export async function fetchOrderById(
       : [remoteOrder, ...local];
     saveOrders(merged);
     return remoteOrder;
-  } catch {
+  } catch (err) {
+    console.error("[Supabase:fetchOrderById]", err);
     return cached;
   }
 }
@@ -235,30 +302,17 @@ export async function createOrderRecord(
     return { order, nextOrders };
   }
 
-  const split = calculateSplit(order.amountUsdc);
   try {
-    const { error } = await supabase.from(TABLE_NAME).insert({
-      id: order.id,
-      concept: order.concept,
-      amount_usdc: order.amountUsdc,
-      merchant_wallet: order.merchantWallet,
-      webhook_url: order.webhookUrl?.trim() || null,
-      expires_at: order.expiresAt,
-      status: order.status,
-      tx_hash: null,
-      payer_wallet: null,
-      merchant_amount: split.merchantAmount,
-      fee_amount: split.feeAmount,
-      chain_id: SONEIUM_MINATO_CHAIN_ID,
-      created_at: order.createdAt,
-      updated_at: order.createdAt,
-    });
+    const { error } = await supabase
+      .from(TABLE_NAME)
+      .upsert(orderToUpsertPayload(order), { onConflict: "id" });
 
     if (error) {
+      logSupabaseError("createOrderRecord", error);
       return { order, nextOrders };
     }
-  } catch {
-    // Fallback silencioso a caché local
+  } catch (err) {
+    console.error("[Supabase:createOrderRecord]", err);
   }
 
   return { order, nextOrders };
@@ -291,16 +345,21 @@ export async function isTxHashUsedElsewhere(
       .neq("id", currentOrderId)
       .limit(1);
 
-    if (error || !data) return false;
-    return data.length > 0;
-  } catch {
+    if (error) {
+      logSupabaseError("isTxHashUsedElsewhere", error);
+      return false;
+    }
+    return Array.isArray(data) && data.length > 0;
+  } catch (err) {
+    console.error("[Supabase:isTxHashUsedElsewhere]", err);
     return false;
   }
 }
 
 /**
  * Marca una orden como liquidada en public.paymaker_orders (Supabase) con datos on-chain
- * únicamente si su estado previo sigue siendo 'pending' y el tx_hash no fue usado en otra orden.
+ * únicamente si su estado previo sigue siendo 'pending' (o si solo existía en localStorage,
+ * sincronizándola con upsert) y el tx_hash no fue usado en otra orden.
  */
 export async function markOrderAsPaidRecord(
   order: PayMakerOrder,
@@ -347,19 +406,49 @@ export async function markOrderAsPaidRecord(
         .eq("status", "pending")
         .select("id");
 
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (error) {
+        logSupabaseError("markOrderAsPaidRecord:update", error);
+      } else if (Array.isArray(data) && data.length > 0) {
         updatedInDb = true;
-      } else if (!error && Array.isArray(data) && data.length === 0) {
-        const latest = await fetchOrderById(order.id);
-        return {
-          updatedOrder: latest ?? order,
-          nextOrders: loadOrders(),
-          updatedInDb: false,
-          conflictReason: "ORDER_NOT_PENDING",
-        };
+      } else if (Array.isArray(data) && data.length === 0) {
+        // Verificar si la fila existía con otro estado o si solo existía en localStorage
+        const { data: existingRow, error: checkErr } = await supabase
+          .from(TABLE_NAME)
+          .select("*")
+          .eq("id", order.id)
+          .maybeSingle();
+
+        if (checkErr) {
+          logSupabaseError("markOrderAsPaidRecord:check", checkErr);
+        } else if (existingRow) {
+          return {
+            updatedOrder: rowToOrder(existingRow as SupabaseOrderRow),
+            nextOrders: loadOrders(),
+            updatedInDb: false,
+            conflictReason: "ORDER_NOT_PENDING",
+          };
+        } else {
+          // No existía en Supabase (solo en localStorage): hacer upsert ya liquidada
+          const paidOrder: PayMakerOrder = {
+            ...order,
+            status: "paid",
+            txHash: cleanTxHash ?? undefined,
+            payerWallet: cleanPayerWallet ?? undefined,
+            paidAt,
+          };
+          const { error: upsertErr } = await supabase
+            .from(TABLE_NAME)
+            .upsert(orderToUpsertPayload(paidOrder), { onConflict: "id" });
+
+          if (upsertErr) {
+            logSupabaseError("markOrderAsPaidRecord:upsert", upsertErr);
+          } else {
+            updatedInDb = true;
+          }
+        }
       }
-    } catch {
-      // Conserva el estado en localStorage si falla la red
+    } catch (err) {
+      console.error("[Supabase:markOrderAsPaidRecord]", err);
     }
   }
 

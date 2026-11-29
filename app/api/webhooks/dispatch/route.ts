@@ -146,7 +146,20 @@ export async function POST(req: NextRequest) {
     .eq("id", orderId)
     .maybeSingle();
 
-  if (error || !data) {
+  if (error) {
+    console.error("[Supabase:webhooks/dispatch]", {
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      code: error.code,
+    });
+    return NextResponse.json(
+      { ok: false, error: "Error querying order." },
+      { status: 500 }
+    );
+  }
+
+  if (!data) {
     return NextResponse.json(
       { ok: false, error: "Order not found." },
       { status: 404 }
