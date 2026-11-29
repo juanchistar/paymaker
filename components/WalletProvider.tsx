@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { BrowserProvider, Contract, formatUnits } from "ethers";
+import { useLanguage } from "@/lib/i18n";
 import {
   MOCK_USDC_ABI,
   SONEIUM_MINATO_CHAIN_ID,
@@ -73,6 +74,7 @@ function parseChainId(raw: unknown): number | null {
 }
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const [address, setAddress] = useState<string | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [hasProvider, setHasProvider] = useState(false);
@@ -81,7 +83,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSwitchingNetwork, setIsSwitchingNetwork] = useState(false);
   const [isRefreshingBalance, setIsRefreshingBalance] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<
+    | { key: "errNoProvider" | "errConnectFailed" | "errAddNetworkFailed" | "errSwitchNetworkFailed" | "errMintFailed" }
+    | { raw: string }
+    | null
+  >(null);
+
+  const error = errorState
+    ? "key" in errorState
+      ? t.wallet[errorState.key]
+      : errorState.raw
+    : null;
 
   const musdcAddress = useMemo(() => getActiveUsdcAddress(), []);
   const isConnected = Boolean(address);
@@ -177,13 +189,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const connect = useCallback(async () => {
     const ethereum = getInjectedProvider();
     if (!ethereum) {
-      setError(
-        "No se detectó MetaMask ni una wallet EVM en el navegador."
-      );
+      setErrorState({ key: "errNoProvider" });
       return;
     }
 
-    setError(null);
+    setErrorState(null);
     setIsConnecting(true);
     try {
       window.sessionStorage.removeItem(DISCONNECTED_KEY);
@@ -196,9 +206,9 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setAddress(accounts[0]);
       }
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "No se pudo conectar la wallet.";
-      setError(msg);
+      setErrorState(
+        err instanceof Error ? { raw: err.message } : { key: "errConnectFailed" }
+      );
     } finally {
       setIsConnecting(false);
     }
@@ -211,17 +221,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setAddress(null);
     setMusdcBalance(null);
     setMusdcBalanceRaw(BigInt(0));
-    setError(null);
+    setErrorState(null);
   }, []);
 
   const switchToMinato = useCallback(async () => {
     const ethereum = getInjectedProvider();
     if (!ethereum) {
-      setError("No se detectó wallet EVM instalada.");
+      setErrorState({ key: "errNoProvider" });
       return;
     }
 
-    setError(null);
+    setErrorState(null);
     setIsSwitchingNetwork(true);
     try {
       await ethereum.request({
@@ -245,17 +255,17 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           });
           setChainId(SONEIUM_MINATO_CHAIN_ID);
         } catch (addErr) {
-          setError(
+          setErrorState(
             addErr instanceof Error
-              ? addErr.message
-              : "No se pudo agregar la red Soneium Minato."
+              ? { raw: addErr.message }
+              : { key: "errAddNetworkFailed" }
           );
         }
       } else {
-        setError(
+        setErrorState(
           switchErr instanceof Error
-            ? switchErr.message
-            : "No se pudo cambiar a Soneium Minato."
+            ? { raw: switchErr.message }
+            : { key: "errSwitchNetworkFailed" }
         );
       }
     } finally {
@@ -268,7 +278,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const ethereum = getInjectedProvider();
       if (!ethereum || !address || !musdcAddress) return null;
 
-      setError(null);
+      setErrorState(null);
       try {
         const provider = new BrowserProvider(ethereum);
         const signer = await provider.getSigner();
@@ -278,10 +288,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         await refreshBalance();
         return tx.hash as string;
       } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Error al acuñar mUSDC de prueba."
+        setErrorState(
+          err instanceof Error ? { raw: err.message } : { key: "errMintFailed" }
         );
         return null;
       }
@@ -289,7 +297,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [address, musdcAddress, refreshBalance]
   );
 
-  const clearError = useCallback(() => setError(null), []);
+  const clearError = useCallback(() => setErrorState(null), []);
 
   const value: WalletContextValue = {
     address,

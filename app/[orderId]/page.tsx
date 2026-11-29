@@ -29,6 +29,7 @@ import {
   calculateSplit,
   formatDateTime,
   formatUsdc,
+  getOrderExpirationKey,
   isOrderExpired,
   truncateAddress,
 } from "@/lib/orders";
@@ -437,7 +438,8 @@ export default function PublicCheckoutPage() {
                     <span>{t.checkout.amountToPay}</span>
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
                       <Clock className="h-3 w-3" />
-                      {t.checkout.validityPrefix} {order.expirationLabel}
+                      {t.checkout.validityPrefix}{" "}
+                      {t.expiration[getOrderExpirationKey(order)]}
                     </span>
                   </div>
                   <div className="mt-2 flex items-baseline gap-2.5">

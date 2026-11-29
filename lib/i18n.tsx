@@ -39,6 +39,11 @@ export interface Translations {
     wrongNetworkTitle: string;
     disconnect: string;
     refreshBalance: string;
+    errNoProvider: string;
+    errConnectFailed: string;
+    errAddNetworkFailed: string;
+    errSwitchNetworkFailed: string;
+    errMintFailed: string;
   };
   status: {
     pending: string;
@@ -283,6 +288,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Tu wallet está en otra red. Hacé clic para cambiar a Soneium Minato (1946).",
       disconnect: "Desconectar wallet",
       refreshBalance: "Actualizar saldo de mUSDC",
+      errNoProvider:
+        "No se detectó MetaMask ni una wallet EVM en el navegador.",
+      errConnectFailed: "No se pudo conectar la wallet.",
+      errAddNetworkFailed: "No se pudo agregar la red Soneium Minato.",
+      errSwitchNetworkFailed: "No se pudo cambiar a Soneium Minato.",
+      errMintFailed: "Error al acuñar mUSDC de prueba.",
     },
     status: {
       pending: "Pendiente",
@@ -593,6 +604,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Your wallet is on another network. Click to switch to Soneium Minato (1946).",
       disconnect: "Disconnect wallet",
       refreshBalance: "Refresh mUSDC balance",
+      errNoProvider:
+        "MetaMask or an EVM browser wallet was not detected.",
+      errConnectFailed: "Could not connect wallet.",
+      errAddNetworkFailed: "Could not add Soneium Minato network.",
+      errSwitchNetworkFailed: "Could not switch to Soneium Minato.",
+      errMintFailed: "Error minting test mUSDC.",
     },
     status: {
       pending: "Pending",

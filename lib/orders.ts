@@ -57,6 +57,21 @@ export function formatDateTime(iso?: string, locale: "es" | "en" = "es"): string
   }
 }
 
+export function getOrderExpirationKey(
+  order: Pick<PayMakerOrder, "createdAt" | "expiresAt">
+): ExpirationOption {
+  const start = Date.parse(order.createdAt);
+  const end = Date.parse(order.expiresAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return "24h";
+  }
+  const diffMs = end - start;
+  const closest = EXPIRATION_OPTIONS.reduce((best, opt) =>
+    Math.abs(opt.ms - diffMs) < Math.abs(best.ms - diffMs) ? opt : best
+  );
+  return closest.value;
+}
+
 export function isOrderExpired(
   order: Pick<PayMakerOrder, "status" | "expiresAt">,
   nowMs = Date.now()

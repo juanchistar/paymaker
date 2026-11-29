@@ -28,6 +28,7 @@ import {
   calculateSplit,
   formatDateTime,
   formatUsdc,
+  getOrderExpirationKey,
   truncateAddress,
 } from "@/lib/orders";
 import {
@@ -71,7 +72,9 @@ export default function DashboardPage() {
   const [merchantWallet, setMerchantWallet] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [expiration, setExpiration] = useState<ExpirationOption>("24h");
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorKey, setFormErrorKey] = useState<
+    "errInvalidAmount" | "errMissingConcept" | "errInvalidWallet" | null
+  >(null);
 
   // UI feedback state
   const [lastCreated, setLastCreated] = useState<PayMakerOrder | null>(null);
@@ -179,18 +182,18 @@ export default function DashboardPage() {
 
   async function handleCreateOrder(e: FormEvent) {
     e.preventDefault();
-    setFormError(null);
+    setFormErrorKey(null);
 
     if (parsedAmount <= 0) {
-      setFormError(t.dashboard.errInvalidAmount);
+      setFormErrorKey("errInvalidAmount");
       return;
     }
     if (!concept.trim()) {
-      setFormError(t.dashboard.errMissingConcept);
+      setFormErrorKey("errMissingConcept");
       return;
     }
     if (!isAddress(merchantWallet.trim())) {
-      setFormError(t.dashboard.errInvalidWallet);
+      setFormErrorKey("errInvalidWallet");
       return;
     }
 
@@ -606,9 +609,9 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {formError && (
+                {formErrorKey && (
                   <p className="rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-300">
-                    {formError}
+                    {t.dashboard[formErrorKey]}
                   </p>
                 )}
 
@@ -759,7 +762,7 @@ export default function DashboardPage() {
                               </span>
                               <span>
                                 {t.dashboard.expiresPrefix}{" "}
-                                {order.expirationLabel}
+                                {t.expiration[getOrderExpirationKey(order)]}
                               </span>
                               <span>
                                 {t.dashboard.createdPrefix}{" "}
