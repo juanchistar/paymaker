@@ -22,7 +22,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
-import { useLanguage } from "@/lib/i18n";
+import { useDocumentTitle, useLanguage } from "@/lib/i18n";
 import { verifyOrderOnChain, verifyTxReceiptOnMinato } from "@/lib/onchain";
 import {
   NETWORK_LABEL,
@@ -53,6 +53,7 @@ export default function PublicCheckoutPage() {
   const { locale, t } = useLanguage();
 
   const [order, setOrder] = useState<PayMakerOrder | null>(null);
+  useDocumentTitle(t.meta.checkoutTitle(order?.id ?? (orderId || undefined)));
   const [hydrated, setHydrated] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [isSendingOnChain, setIsSendingOnChain] = useState(false);

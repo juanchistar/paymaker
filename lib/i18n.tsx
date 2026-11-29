@@ -14,6 +14,11 @@ export type Locale = "es" | "en";
 const STORAGE_KEY = "paymaker_locale";
 
 export interface Translations {
+  meta: {
+    landingTitle: string;
+    dashboardTitle: string;
+    checkoutTitle: (orderId?: string) => string;
+  };
   nav: {
     howItWorks: string;
     useCases: string;
@@ -247,6 +252,15 @@ export interface Translations {
 
 export const TRANSLATIONS: Record<Locale, Translations> = {
   es: {
+    meta: {
+      landingTitle: "PayMaker — Órdenes de cobro automáticas en USDC",
+      dashboardTitle:
+        "Dashboard | PayMaker — Órdenes de cobro automáticas en USDC",
+      checkoutTitle: (orderId?: string) =>
+        orderId
+          ? `Orden ${orderId} | PayMaker — Órdenes de cobro automáticas en USDC`
+          : "Checkout | PayMaker — Órdenes de cobro automáticas en USDC",
+    },
     nav: {
       howItWorks: "Cómo funciona",
       useCases: "Casos de uso",
@@ -548,6 +562,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
   },
   en: {
+    meta: {
+      landingTitle: "PayMaker — Automated Payment Orders in USDC",
+      dashboardTitle:
+        "Dashboard | PayMaker — Automated Payment Orders in USDC",
+      checkoutTitle: (orderId?: string) =>
+        orderId
+          ? `Order ${orderId} | PayMaker — Automated Payment Orders in USDC`
+          : "Checkout | PayMaker — Automated Payment Orders in USDC",
+    },
     nav: {
       howItWorks: "How it works",
       useCases: "Use cases",
@@ -920,3 +943,9 @@ export function useLanguage(): LanguageContextValue {
 }
 
 export const useI18n = useLanguage;
+
+export function useDocumentTitle(title: string) {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}

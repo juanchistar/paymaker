@@ -21,7 +21,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
-import { useLanguage } from "@/lib/i18n";
+import { useDocumentTitle, useLanguage } from "@/lib/i18n";
 import { syncOrdersWithChain } from "@/lib/onchain";
 import {
   EXPIRATION_OPTIONS,
@@ -47,6 +47,7 @@ type FilterStatus = "all" | OrderStatus;
 export default function DashboardPage() {
   const wallet = useWallet();
   const { locale, t } = useLanguage();
+  useDocumentTitle(t.meta.dashboardTitle);
 
   const [orders, setOrders] = useState<PayMakerOrder[]>([]);
   const [hydrated, setHydrated] = useState(false);

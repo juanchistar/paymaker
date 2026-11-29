@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import { useLanguage } from "@/lib/i18n";
+import { useDocumentTitle, useLanguage } from "@/lib/i18n";
 import { formatUsdc } from "@/lib/orders";
 
 const STEP_ICONS = [PlusCircle, Link2, Zap, BellRing];
@@ -27,6 +27,7 @@ const USE_CASE_ICONS = [Code2, Briefcase, Bot, Ticket];
 
 export default function LandingPage() {
   const { locale, t } = useLanguage();
+  useDocumentTitle(t.meta.landingTitle);
 
   return (
     <div className="relative min-h-screen bg-surface text-slate-100">
