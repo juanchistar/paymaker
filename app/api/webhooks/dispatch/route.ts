@@ -11,7 +11,7 @@ interface DispatchBody {
 }
 
 interface PayMakerOrderRow {
-  order_id: string;
+  id: string;
   amount_usdc: number | string;
   concept: string;
   merchant_wallet: string;
@@ -22,7 +22,7 @@ interface PayMakerOrderRow {
   payer_wallet: string | null;
   merchant_amount: number | string | null;
   fee_amount: number | string | null;
-  paid_at: string | null;
+  updated_at: string | null;
 }
 
 function isPrivateOrReservedIp(ip: string): boolean {
@@ -141,9 +141,9 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase
     .from("paymaker_orders")
     .select(
-      "order_id, amount_usdc, concept, merchant_wallet, webhook_url, status, chain_id, tx_hash, payer_wallet, merchant_amount, fee_amount, paid_at"
+      "id, amount_usdc, concept, merchant_wallet, webhook_url, status, chain_id, tx_hash, payer_wallet, merchant_amount, fee_amount, updated_at"
     )
-    .eq("order_id", orderId)
+    .eq("id", orderId)
     .maybeSingle();
 
   if (error || !data) {
@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
 
   const payload = {
     event: "order.paid",
-    orderId: row.order_id,
+    orderId: row.id,
     concept: row.concept,
     amountUsdc,
     merchantAmount,
@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
     payerWallet: row.payer_wallet ?? null,
     txHash,
     chainId: row.chain_id ?? SONEIUM_MINATO_CHAIN_ID,
-    paidAt: row.paid_at ?? new Date().toISOString(),
+    paidAt: row.updated_at ?? new Date().toISOString(),
   };
 
   try {

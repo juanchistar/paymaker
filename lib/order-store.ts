@@ -12,23 +12,20 @@ const STORAGE_KEY = "paymaker_orders_minato_v3";
 const TABLE_NAME = "paymaker_orders";
 
 interface SupabaseOrderRow {
-  order_id?: string;
-  id?: string;
-  amount_usdc: number | string;
+  id: string;
   concept: string;
+  amount_usdc: number | string;
   merchant_wallet: string;
-  webhook_url?: string | null;
-  expiration_label?: string | null;
+  webhook_url: string | null;
   expires_at: string;
-  created_at: string;
   status: string;
-  network?: string | null;
-  chain_id?: number | null;
-  tx_hash?: string | null;
-  payer_wallet?: string | null;
-  merchant_amount?: number | string | null;
-  fee_amount?: number | string | null;
-  paid_at?: string | null;
+  tx_hash: string | null;
+  payer_wallet: string | null;
+  merchant_amount: number | string | null;
+  fee_amount: number | string | null;
+  chain_id: number | null;
+  created_at: string;
+  updated_at: string | null;
 }
 
 function normalizeStatus(raw: string): OrderStatus {
@@ -36,27 +33,44 @@ function normalizeStatus(raw: string): OrderStatus {
   return "pending";
 }
 
+function deriveExpirationLabel(createdAt: string, expiresAt: string): string {
+  const start = Date.parse(createdAt);
+  const end = Date.parse(expiresAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return "24 horas";
+  }
+  const diffMs = end - start;
+  const closest = EXPIRATION_OPTIONS.reduce((best, opt) =>
+    Math.abs(opt.ms - diffMs) < Math.abs(best.ms - diffMs) ? opt : best
+  );
+  return closest.label;
+}
+
 function rowToOrder(row: SupabaseOrderRow): PayMakerOrder {
-  const id = String(row.order_id ?? row.id ?? "");
+  const id = String(row.id ?? "").trim();
   const amount =
     typeof row.amount_usdc === "string"
       ? parseFloat(row.amount_usdc)
       : Number(row.amount_usdc ?? 0);
+  const status = normalizeStatus(row.status);
 
   return {
     id,
     amountUsdc: Number.isFinite(amount) ? amount : 0,
     concept: row.concept ?? "",
     merchantWallet: row.merchant_wallet ?? "",
-    webhookUrl: row.webhook_url || undefined,
-    expirationLabel: row.expiration_label || "24 horas",
+    webhookUrl: row.webhook_url?.trim() || undefined,
+    expirationLabel: deriveExpirationLabel(row.created_at, row.expires_at),
     createdAt: row.created_at,
     expiresAt: row.expires_at,
-    status: normalizeStatus(row.status),
-    network: row.network || NETWORK_LABEL,
-    txHash: row.tx_hash || undefined,
-    payerWallet: row.payer_wallet || undefined,
-    paidAt: row.paid_at || undefined,
+    status,
+    network:
+      row.chain_id && row.chain_id !== SONEIUM_MINATO_CHAIN_ID
+        ? `Chain ID ${row.chain_id}`
+        : NETWORK_LABEL,
+    txHash: row.tx_hash?.trim() || undefined,
+    payerWallet: row.payer_wallet?.trim() || undefined,
+    paidAt: status === "paid" ? row.updated_at || undefined : undefined,
   };
 }
 
@@ -135,9 +149,9 @@ export function markOrderAsPaid(
     updatedOrder = {
       ...order,
       status: "paid",
-      txHash: paymentMeta.txHash,
+      txHash: paymentMeta.txHash?.trim() || undefined,
       paidAt: paymentMeta.paidAt ?? new Date().toISOString(),
-      payerWallet: paymentMeta.payerWallet,
+      payerWallet: paymentMeta.payerWallet?.trim() || undefined,
     };
     return updatedOrder;
   });
@@ -175,21 +189,22 @@ export async function fetchOrders(): Promise<PayMakerOrder[]> {
 }
 
 /**
- * Consulta una orden por orderId desde public.paymaker_orders en Supabase,
+ * Consulta una orden por id en public.paymaker_orders (Supabase),
  * con fallback a localStorage si no hay conexión o configuración.
  */
 export async function fetchOrderById(
   orderId: string
 ): Promise<PayMakerOrder | null> {
-  if (!orderId) return null;
-  const cached = findOrderById(loadOrders(), orderId);
+  const cleanId = orderId.trim();
+  if (!cleanId) return null;
+  const cached = findOrderById(loadOrders(), cleanId);
   if (!supabase) return cached;
 
   try {
     const { data, error } = await supabase
       .from(TABLE_NAME)
       .select("*")
-      .eq("order_id", orderId)
+      .eq("id", cleanId)
       .maybeSingle();
 
     if (error || !data) {
@@ -223,23 +238,23 @@ export async function createOrderRecord(
   const split = calculateSplit(order.amountUsdc);
   try {
     const { error } = await supabase.from(TABLE_NAME).insert({
-      order_id: order.id,
-      amount_usdc: order.amountUsdc,
+      id: order.id,
       concept: order.concept,
+      amount_usdc: order.amountUsdc,
       merchant_wallet: order.merchantWallet,
-      webhook_url: order.webhookUrl ?? null,
-      expiration_label: order.expirationLabel,
+      webhook_url: order.webhookUrl?.trim() || null,
       expires_at: order.expiresAt,
-      created_at: order.createdAt,
       status: order.status,
-      network: order.network,
-      chain_id: SONEIUM_MINATO_CHAIN_ID,
+      tx_hash: null,
+      payer_wallet: null,
       merchant_amount: split.merchantAmount,
       fee_amount: split.feeAmount,
+      chain_id: SONEIUM_MINATO_CHAIN_ID,
+      created_at: order.createdAt,
+      updated_at: order.createdAt,
     });
 
     if (error) {
-      // Mantiene la orden en caché local sin interrumpir el flujo si Supabase rechaza el insert
       return { order, nextOrders };
     }
   } catch {
@@ -250,15 +265,16 @@ export async function createOrderRecord(
 }
 
 /**
- * Verifica si un txHash ya está registrado en otra orden distinta en public.paymaker_orders
+ * Verifica si un tx_hash ya está registrado en otra orden distinta en public.paymaker_orders
  * (y también en caché local como respaldo) para evitar reutilización de hashes.
  */
 export async function isTxHashUsedElsewhere(
   txHash: string,
   currentOrderId: string
 ): Promise<boolean> {
-  if (!txHash) return false;
-  const normalized = txHash.toLowerCase();
+  const cleanHash = txHash.trim();
+  if (!cleanHash) return false;
+  const normalized = cleanHash.toLowerCase();
 
   const localConflict = loadOrders().some(
     (o) => o.id !== currentOrderId && o.txHash?.toLowerCase() === normalized
@@ -270,9 +286,9 @@ export async function isTxHashUsedElsewhere(
   try {
     const { data, error } = await supabase
       .from(TABLE_NAME)
-      .select("order_id")
-      .ilike("tx_hash", txHash)
-      .neq("order_id", currentOrderId)
+      .select("id")
+      .ilike("tx_hash", cleanHash)
+      .neq("id", currentOrderId)
       .limit(1);
 
     if (error || !data) return false;
@@ -284,7 +300,7 @@ export async function isTxHashUsedElsewhere(
 
 /**
  * Marca una orden como liquidada en public.paymaker_orders (Supabase) con datos on-chain
- * únicamente si su estado previo sigue siendo 'pending' y el txHash no fue usado en otra orden.
+ * únicamente si su estado previo sigue siendo 'pending' y el tx_hash no fue usado en otra orden.
  */
 export async function markOrderAsPaidRecord(
   order: PayMakerOrder,
@@ -296,13 +312,12 @@ export async function markOrderAsPaidRecord(
   conflictReason?: string;
 }> {
   const paidAt = paymentMeta.paidAt ?? new Date().toISOString();
+  const cleanTxHash = paymentMeta.txHash?.trim() || null;
+  const cleanPayerWallet = paymentMeta.payerWallet?.trim() || null;
   const split = calculateSplit(order.amountUsdc);
 
-  if (paymentMeta.txHash) {
-    const duplicateTx = await isTxHashUsedElsewhere(
-      paymentMeta.txHash,
-      order.id
-    );
+  if (cleanTxHash) {
+    const duplicateTx = await isTxHashUsedElsewhere(cleanTxHash, order.id);
     if (duplicateTx) {
       return {
         updatedOrder: order,
@@ -321,21 +336,20 @@ export async function markOrderAsPaidRecord(
         .from(TABLE_NAME)
         .update({
           status: "paid",
-          tx_hash: paymentMeta.txHash || null,
-          payer_wallet: paymentMeta.payerWallet || null,
+          tx_hash: cleanTxHash,
+          payer_wallet: cleanPayerWallet,
           merchant_amount: split.merchantAmount,
           fee_amount: split.feeAmount,
           chain_id: SONEIUM_MINATO_CHAIN_ID,
-          paid_at: paidAt,
+          updated_at: paidAt,
         })
-        .eq("order_id", order.id)
+        .eq("id", order.id)
         .eq("status", "pending")
-        .select("order_id");
+        .select("id");
 
       if (!error && Array.isArray(data) && data.length > 0) {
         updatedInDb = true;
       } else if (!error && Array.isArray(data) && data.length === 0) {
-        // La orden ya no estaba en 'pending' en Supabase: recargar estado real
         const latest = await fetchOrderById(order.id);
         return {
           updatedOrder: latest ?? order,
@@ -353,16 +367,16 @@ export async function markOrderAsPaidRecord(
   const hasInLocal = local.some((o) => o.id === order.id);
   const baseList = hasInLocal ? local : [order, ...local];
   const { updatedOrder, nextOrders } = markOrderAsPaid(baseList, order.id, {
-    txHash: paymentMeta.txHash,
-    payerWallet: paymentMeta.payerWallet,
+    txHash: cleanTxHash ?? "",
+    payerWallet: cleanPayerWallet ?? "",
     paidAt,
   });
 
   const finalOrder: PayMakerOrder = updatedOrder ?? {
     ...order,
     status: "paid",
-    txHash: paymentMeta.txHash,
-    payerWallet: paymentMeta.payerWallet,
+    txHash: cleanTxHash ?? undefined,
+    payerWallet: cleanPayerWallet ?? undefined,
     paidAt,
   };
 
