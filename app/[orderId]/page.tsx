@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { BrowserProvider, Contract, parseUnits } from "ethers";
+import { BrowserProvider, Contract, isAddress, parseUnits } from "ethers";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -177,12 +177,14 @@ export default function PublicCheckoutPage() {
     // 2. Verificar en PayMakerRouter on-chain que no haya sido cobrada ya
     const chainCheck = await verifyOrderOnChain(latestOrder.id);
     if (chainCheck.isPaid) {
-      const { updatedOrder } = await markOrderAsPaidRecord(latestOrder, {
-        txHash: chainCheck.txHash ?? latestOrder.txHash ?? "",
-        payerWallet: chainCheck.payerWallet ?? latestOrder.payerWallet ?? "",
-        paidAt: chainCheck.paidAt,
-      });
-      setOrder(updatedOrder);
+      if (chainCheck.txHash && chainCheck.payerWallet) {
+        const { updatedOrder } = await markOrderAsPaidRecord(latestOrder, {
+          txHash: chainCheck.txHash,
+          payerWallet: chainCheck.payerWallet,
+          paidAt: chainCheck.paidAt,
+        });
+        setOrder(updatedOrder);
+      }
       setTxError(t.checkout.errAlreadyPaid);
       return null;
     }
@@ -226,7 +228,10 @@ export default function PublicCheckoutPage() {
       isPaymentLocked ||
       !order ||
       !window.ethereum ||
+      !wallet.isConnected ||
       !wallet.address ||
+      !isAddress(wallet.address) ||
+      !wallet.isCorrectNetwork ||
       !wallet.musdcAddress ||
       !routerAddress ||
       !orderIdBytes32 ||
@@ -244,6 +249,7 @@ export default function PublicCheckoutPage() {
 
       const provider = new BrowserProvider(window.ethereum);
       const signer = await provider.getSigner();
+      const signerAddress = await signer.getAddress();
       const router = new Contract(routerAddress, PAYMAKER_ROUTER_ABI, signer);
       const tx = await router.payOrder(
         orderIdBytes32,
@@ -256,6 +262,9 @@ export default function PublicCheckoutPage() {
         throw new Error(t.checkout.errReverted);
       }
       const confirmedHash = (receipt.hash ?? tx.hash) as string;
+      if (!/^0x[0-9a-fA-F]{64}$/.test(confirmedHash)) {
+        throw new Error(t.checkout.errInvalidProof);
+      }
 
       // Verificar recibo en Soneium Minato RPC (status === 1 y destino PayMakerRouter)
       const rpcCheck = await verifyTxReceiptOnMinato(
@@ -269,9 +278,13 @@ export default function PublicCheckoutPage() {
       // Actualizar a 'paid' solo si el estado previo sigue siendo 'pending' y txHash no está usado
       const result = await markOrderAsPaidRecord(validOrder, {
         txHash: confirmedHash,
-        payerWallet: wallet.address,
+        payerWallet: signerAddress,
       });
 
+      if (result.conflictReason === "INVALID_PAYMENT_PROOF") {
+        setTxError(t.checkout.errInvalidProof);
+        return;
+      }
       if (result.conflictReason === "TX_ALREADY_USED") {
         setTxError(t.checkout.errDuplicateTx);
         return;
@@ -314,8 +327,9 @@ export default function PublicCheckoutPage() {
       `${t.checkout.receiptMerchant}: ${formatUsdc(s.merchantAmount, locale)} mUSDC -> ${o.merchantWallet}`,
       `${t.checkout.receiptFee}: ${formatUsdc(s.feeAmount, locale)} mUSDC`,
       `${t.checkout.receiptNetwork}: ${t.checkout.networkValue}`,
-      `${t.checkout.receiptTxHash}: ${o.txHash ?? "—"}`,
-      `${t.checkout.receiptExplorer}: ${o.txHash ? `${SONEIUM_MINATO_EXPLORER_URL}/tx/${o.txHash}` : "—"}`,
+      `${t.checkout.payerWalletLabel}: ${o.payerWallet ?? t.checkout.notRecorded}`,
+      `${t.checkout.receiptTxHash}: ${o.txHash ?? t.checkout.notRecorded}`,
+      `${t.checkout.receiptExplorer}: ${o.txHash ? `${SONEIUM_MINATO_EXPLORER_URL}/tx/${o.txHash}` : t.checkout.notRecorded}`,
       `${t.checkout.receiptConfirmed}: ${formatDateTime(o.paidAt, locale)}`,
     ].join("\n");
   }
@@ -659,11 +673,11 @@ export default function PublicCheckoutPage() {
                       </div>
 
                       <div className="mt-4 space-y-2.5 rounded-xl border border-white/10 bg-surface/80 p-4 font-mono text-xs">
-                        {order.txHash && (
-                          <div className="flex items-start justify-between gap-3">
-                            <span className="text-slate-500">
-                              {t.checkout.txHashLabel}
-                            </span>
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="text-slate-500">
+                            {t.checkout.txHashLabel}
+                          </span>
+                          {order.txHash ? (
                             <div className="flex items-center gap-2 text-right">
                               <a
                                 href={`${SONEIUM_MINATO_EXPLORER_URL}/tx/${order.txHash}`}
@@ -689,8 +703,12 @@ export default function PublicCheckoutPage() {
                                 )}
                               </button>
                             </div>
-                          </div>
-                        )}
+                          ) : (
+                            <span className="text-slate-500">
+                              {t.checkout.notRecorded}
+                            </span>
+                          )}
+                        </div>
 
                         {order.paidAt && (
                           <div className="flex justify-between gap-3">
@@ -712,16 +730,45 @@ export default function PublicCheckoutPage() {
                           </span>
                         </div>
 
-                        {order.payerWallet && (
-                          <div className="flex justify-between gap-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-slate-500">
+                            {t.checkout.payerWalletLabel}
+                          </span>
+                          {order.payerWallet ? (
+                            <div className="flex items-center gap-2 text-right">
+                              <a
+                                href={`${SONEIUM_MINATO_EXPLORER_URL}/address/${order.payerWallet}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-slate-200 underline decoration-white/20 underline-offset-4 transition hover:text-usdc"
+                              >
+                                {truncateAddress(order.payerWallet, 8, 6)}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyText(
+                                    "payerWallet",
+                                    order.payerWallet ?? ""
+                                  )
+                                }
+                                className="text-slate-400 transition hover:text-brand"
+                                aria-label={t.checkout.copyPayerAria}
+                              >
+                                {copiedField === "payerWallet" ? (
+                                  <Check className="h-3.5 w-3.5 text-brand" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          ) : (
                             <span className="text-slate-500">
-                              {t.checkout.payerWalletLabel}
+                              {t.checkout.notRecorded}
                             </span>
-                            <span className="text-slate-300">
-                              {truncateAddress(order.payerWallet, 8, 6)}
-                            </span>
-                          </div>
-                        )}
+                          )}
+                        </div>
 
                         {order.webhookUrl && (
                           <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">

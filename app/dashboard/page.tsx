@@ -919,6 +919,16 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex justify-between pt-1 text-[11px]">
                   <span className="text-slate-500">
+                    {t.dashboard.modalPayerLabel}
+                  </span>
+                  <span className="text-slate-300">
+                    {receiptOrder.payerWallet
+                      ? truncateAddress(receiptOrder.payerWallet, 8, 6)
+                      : t.dashboard.modalNotRecorded}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-1 text-[11px]">
+                  <span className="text-slate-500">
                     {t.dashboard.modalConfirmed}
                   </span>
                   <span className="text-slate-300">

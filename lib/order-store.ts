@@ -1,3 +1,4 @@
+import { isAddress } from "ethers";
 import {
   EXPIRATION_OPTIONS,
   NETWORK_LABEL,
@@ -367,20 +368,29 @@ export async function markOrderAsPaidRecord(
   conflictReason?: string;
 }> {
   const paidAt = paymentMeta.paidAt ?? new Date().toISOString();
-  const cleanTxHash = paymentMeta.txHash?.trim() || null;
-  const cleanPayerWallet = paymentMeta.payerWallet?.trim() || null;
+  const cleanTxHash = paymentMeta.txHash?.trim() ?? "";
+  const cleanPayerWallet = paymentMeta.payerWallet?.trim() ?? "";
   const split = calculateSplit(order.amountUsdc);
 
-  if (cleanTxHash) {
-    const duplicateTx = await isTxHashUsedElsewhere(cleanTxHash, order.id);
-    if (duplicateTx) {
-      return {
-        updatedOrder: order,
-        nextOrders: loadOrders(),
-        updatedInDb: false,
-        conflictReason: "TX_ALREADY_USED",
-      };
-    }
+  const isValidTxHash = /^0x[0-9a-fA-F]{64}$/.test(cleanTxHash);
+  const isValidPayer = isAddress(cleanPayerWallet);
+  if (!isValidTxHash || !isValidPayer) {
+    return {
+      updatedOrder: order,
+      nextOrders: loadOrders(),
+      updatedInDb: false,
+      conflictReason: "INVALID_PAYMENT_PROOF",
+    };
+  }
+
+  const duplicateTx = await isTxHashUsedElsewhere(cleanTxHash, order.id);
+  if (duplicateTx) {
+    return {
+      updatedOrder: order,
+      nextOrders: loadOrders(),
+      updatedInDb: false,
+      conflictReason: "TX_ALREADY_USED",
+    };
   }
 
   let updatedInDb = false;
@@ -452,16 +462,16 @@ export async function markOrderAsPaidRecord(
   const hasInLocal = local.some((o) => o.id === order.id);
   const baseList = hasInLocal ? local : [order, ...local];
   const { updatedOrder, nextOrders } = markOrderAsPaid(baseList, order.id, {
-    txHash: cleanTxHash ?? "",
-    payerWallet: cleanPayerWallet ?? "",
+    txHash: cleanTxHash,
+    payerWallet: cleanPayerWallet,
     paidAt,
   });
 
   const finalOrder: PayMakerOrder = updatedOrder ?? {
     ...order,
     status: "paid",
-    txHash: cleanTxHash ?? undefined,
-    payerWallet: cleanPayerWallet ?? undefined,
+    txHash: cleanTxHash,
+    payerWallet: cleanPayerWallet,
     paidAt,
   };
 

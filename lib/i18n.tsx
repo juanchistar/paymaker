@@ -165,6 +165,8 @@ export interface Translations {
     modalMerchant99: string;
     modalFee1: string;
     modalTxHashLabel: string;
+    modalPayerLabel: string;
+    modalNotRecorded: string;
     modalConfirmed: string;
     modalClose: string;
     modalPublicPage: string;
@@ -211,6 +213,8 @@ export interface Translations {
     settledSubtitle: string;
     txHashLabel: string;
     copyHashAria: string;
+    copyPayerAria: string;
+    notRecorded: string;
     confirmationLabel: string;
     networkLabel: string;
     networkValue: string;
@@ -226,6 +230,7 @@ export interface Translations {
     errOrderExpired: string;
     errTxVerification: string;
     errDuplicateTx: string;
+    errInvalidProof: string;
     receiptTitle: string;
     receiptOrder: string;
     receiptConcept: string;
@@ -451,6 +456,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       modalMerchant99: "Comercio (99%)",
       modalFee1: "Comisión PayMaker (1%)",
       modalTxHashLabel: "Tx Hash (Soneium Minato)",
+      modalPayerLabel: "Wallet pagadora",
+      modalNotRecorded: "No registrado",
       modalConfirmed: "Confirmada",
       modalClose: "Cerrar",
       modalPublicPage: "Ver página pública",
@@ -503,6 +510,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Transacción confirmada en PayMakerRouter con reparto atómico 99% comercio / 1% comisión en Soneium Minato.",
       txHashLabel: "Tx Hash",
       copyHashAria: "Copiar hash",
+      copyPayerAria: "Copiar wallet pagadora",
+      notRecorded: "No registrado",
       confirmationLabel: "Confirmación",
       networkLabel: "Red",
       networkValue: "Soneium Minato Testnet (1946)",
@@ -522,6 +531,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "No se pudo verificar el éxito de la transacción en Soneium Minato.",
       errDuplicateTx:
         "Este hash de transacción ya fue utilizado en otra orden registrada.",
+      errInvalidProof:
+        "Falta un txHash válido o una wallet pagadora válida para liquidar la orden.",
       receiptTitle: "PayMaker — Recibo On-Chain (Soneium Minato)",
       receiptOrder: "Orden",
       receiptConcept: "Concepto",
@@ -745,6 +756,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       modalMerchant99: "Merchant (99%)",
       modalFee1: "PayMaker fee (1%)",
       modalTxHashLabel: "Tx Hash (Soneium Minato)",
+      modalPayerLabel: "Payer wallet",
+      modalNotRecorded: "Not recorded",
       modalConfirmed: "Confirmed",
       modalClose: "Close",
       modalPublicPage: "Open public page",
@@ -797,6 +810,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Transaction confirmed on PayMakerRouter with atomic 99% merchant / 1% fee split on Soneium Minato.",
       txHashLabel: "Tx Hash",
       copyHashAria: "Copy hash",
+      copyPayerAria: "Copy payer wallet",
+      notRecorded: "Not recorded",
       confirmationLabel: "Confirmed",
       networkLabel: "Network",
       networkValue: "Soneium Minato Testnet (1946)",
@@ -816,6 +831,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Could not verify transaction success on Soneium Minato.",
       errDuplicateTx:
         "This transaction hash is already linked to another order.",
+      errInvalidProof:
+        "A valid txHash and payer wallet are required to settle the order.",
       receiptTitle: "PayMaker — On-Chain Receipt (Soneium Minato)",
       receiptOrder: "Order",
       receiptConcept: "Description",
