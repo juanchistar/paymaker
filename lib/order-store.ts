@@ -78,7 +78,6 @@ export function markOrderAsPaid(
       txHash: paymentMeta.txHash,
       paidAt: new Date().toISOString(),
       payerWallet: paymentMeta.payerWallet,
-      webhookDelivered: Boolean(order.webhookUrl),
     };
     return updatedOrder;
   });

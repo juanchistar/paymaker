@@ -34,6 +34,7 @@ import {
   loadOrders,
   markOrderAsPaid,
 } from "@/lib/order-store";
+import { verifyOrderOnChain } from "@/lib/onchain";
 import {
   MOCK_USDC_ABI,
   PAYMAKER_ROUTER_ABI,
@@ -85,6 +86,25 @@ export default function PublicCheckoutPage() {
     requiredAmountRaw > BigInt(0) && allowanceRaw >= requiredAmountRaw;
 
   const refreshOnChainState = useCallback(async () => {
+    // 1. Verificar estado real de la orden contra Soneium Minato RPC (incluso sin wallet conectada)
+    if (order?.id && routerAddress) {
+      const verification = await verifyOrderOnChain(order.id);
+      setAlreadyPaidOnChain(verification.isPaid);
+      if (verification.isPaid && order.status !== "paid") {
+        const current = loadOrders();
+        const { updatedOrder } = markOrderAsPaid(current, order.id, {
+          txHash: verification.txHash ?? order.txHash ?? "",
+          payerWallet: verification.payerWallet ?? order.payerWallet ?? "",
+        });
+        if (updatedOrder) {
+          setOrder(updatedOrder);
+        }
+      }
+    } else {
+      setAlreadyPaidOnChain(false);
+    }
+
+    // 2. Consultar allowance real en mUSDC si MetaMask está conectada en Minato (1946)
     if (
       typeof window === "undefined" ||
       !window.ethereum ||
@@ -94,7 +114,6 @@ export default function PublicCheckoutPage() {
       !routerAddress
     ) {
       setAllowanceRaw(BigInt(0));
-      setAlreadyPaidOnChain(false);
       return;
     }
 
@@ -106,22 +125,18 @@ export default function PublicCheckoutPage() {
         routerAddress
       );
       setAllowanceRaw(currentAllowance);
-
-      if (orderIdBytes32) {
-        const router = new Contract(routerAddress, PAYMAKER_ROUTER_ABI, provider);
-        const isPaid: boolean = await router.paidOrders(orderIdBytes32);
-        setAlreadyPaidOnChain(isPaid);
-      }
     } catch {
       setAllowanceRaw(BigInt(0));
-      setAlreadyPaidOnChain(false);
     }
   }, [
+    order?.id,
+    order?.status,
+    order?.txHash,
+    order?.payerWallet,
     wallet.address,
     wallet.isCorrectNetwork,
     wallet.musdcAddress,
     routerAddress,
-    orderIdBytes32,
   ]);
 
   useEffect(() => {
@@ -197,7 +212,12 @@ export default function PublicCheckoutPage() {
         requiredAmountRaw
       );
       const receipt = await tx.wait();
-      const confirmedHash = (receipt?.hash ?? tx.hash) as string;
+      if (!receipt || receipt.status !== 1) {
+        throw new Error(
+          "La transacción fue revertida on-chain en Soneium Minato."
+        );
+      }
+      const confirmedHash = (receipt.hash ?? tx.hash) as string;
 
       const current = loadOrders();
       const { updatedOrder } = markOrderAsPaid(current, order.id, {
@@ -638,11 +658,11 @@ export default function PublicCheckoutPage() {
                         {order.webhookUrl && (
                           <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
                             <span className="inline-flex items-center gap-1.5 text-slate-400">
-                              <Webhook className="h-3.5 w-3.5 text-brand" />
-                              Webhook notificado
+                              <Webhook className="h-3.5 w-3.5 text-slate-400" />
+                              Webhook destino
                             </span>
-                            <span className="rounded bg-brand/15 px-2 py-0.5 text-[10px] text-brand">
-                              order.paid
+                            <span className="truncate text-[10px] text-slate-400">
+                              {order.webhookUrl}
                             </span>
                           </div>
                         )}

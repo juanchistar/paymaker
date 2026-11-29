@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { isAddress } from "ethers";
 import {
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileText,
   Plus,
+  RefreshCw,
   Sparkles,
   Wallet,
   Webhook,
@@ -20,6 +21,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
+import { syncOrdersWithChain } from "@/lib/onchain";
 import {
   EXPIRATION_OPTIONS,
   calculateSplit,
@@ -27,8 +29,11 @@ import {
   formatUsdc,
   truncateAddress,
 } from "@/lib/orders";
-import { createOrder, loadOrders } from "@/lib/order-store";
-import { SONEIUM_MINATO_EXPLORER_URL } from "@/lib/tokens";
+import { createOrder, loadOrders, saveOrders } from "@/lib/order-store";
+import {
+  SONEIUM_MINATO_EXPLORER_URL,
+  getRouterAddress,
+} from "@/lib/tokens";
 import { ExpirationOption, OrderStatus, PayMakerOrder } from "@/lib/types";
 
 type FilterStatus = "all" | OrderStatus;
@@ -38,6 +43,8 @@ export default function DashboardPage() {
   const [orders, setOrders] = useState<PayMakerOrder[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [isMinting, setIsMinting] = useState(false);
+  const [isSyncingChain, setIsSyncingChain] = useState(false);
+  const routerAddress = useMemo(() => getRouterAddress(), []);
 
   // Form state
   const [amountInput, setAmountInput] = useState("25");
@@ -53,10 +60,28 @@ export default function DashboardPage() {
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [receiptOrder, setReceiptOrder] = useState<PayMakerOrder | null>(null);
 
-  useEffect(() => {
-    setOrders(loadOrders());
-    setHydrated(true);
+  const syncWithSoneiumMinato = useCallback(async (sourceOrders?: PayMakerOrder[]) => {
+    const current = sourceOrders ?? loadOrders();
+    if (current.length === 0) {
+      setOrders([]);
+      return;
+    }
+    setIsSyncingChain(true);
+    try {
+      const reconciled = await syncOrdersWithChain(current);
+      saveOrders(reconciled);
+      setOrders(reconciled);
+    } finally {
+      setIsSyncingChain(false);
+    }
   }, []);
+
+  useEffect(() => {
+    const local = loadOrders();
+    setOrders(local);
+    setHydrated(true);
+    syncWithSoneiumMinato(local);
+  }, [syncWithSoneiumMinato]);
 
   useEffect(() => {
     if (wallet.address && !merchantWallet) {
@@ -170,6 +195,19 @@ export default function DashboardPage() {
                 PayMakerRouter (99% comercio / 1% comisión).
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => syncWithSoneiumMinato()}
+              disabled={isSyncingChain}
+              className="inline-flex items-center gap-1.5 self-start rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-usdc/40 hover:text-white disabled:opacity-60 sm:self-auto"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-usdc ${
+                  isSyncingChain ? "animate-spin" : ""
+                }`}
+              />
+              {isSyncingChain ? "Verificando RPC..." : "Sincronizar on-chain"}
+            </button>
           </div>
 
           {/* Wallet & mUSDC Status Bar */}
@@ -207,9 +245,27 @@ export default function DashboardPage() {
                           ? `${formatUsdc(parseFloat(wallet.musdcBalance))} mUSDC`
                           : "Consultando..."}
                       </strong>{" "}
-                      <span className="text-slate-500">
+                      <a
+                        href={`${SONEIUM_MINATO_EXPLORER_URL}/address/${wallet.musdcAddress}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-slate-500 underline decoration-white/15 underline-offset-2 hover:text-usdc"
+                      >
                         ({truncateAddress(wallet.musdcAddress, 6, 4)})
-                      </span>
+                      </a>
+                      {routerAddress && (
+                        <>
+                          {" · Router: "}
+                          <a
+                            href={`${SONEIUM_MINATO_EXPLORER_URL}/address/${routerAddress}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-slate-400 underline decoration-white/15 underline-offset-2 hover:text-brand"
+                          >
+                            {truncateAddress(routerAddress, 6, 4)}
+                          </a>
+                        </>
+                      )}
                     </>
                   ) : (
                     "Configurá NEXT_PUBLIC_MOCK_USDC_ADDRESS en .env.local para leer tu saldo mUSDC."

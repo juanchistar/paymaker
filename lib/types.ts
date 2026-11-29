@@ -16,7 +16,6 @@ export interface PayMakerOrder {
   txHash?: string;
   paidAt?: string;
   payerWallet?: string;
-  webhookDelivered?: boolean;
 }
 
 export interface SplitBreakdown {

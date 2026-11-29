@@ -171,31 +171,31 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Right visual card: Checkout + Split + Webhook preview */}
+              {/* Right visual card: Illustrative example (clearly separated from live orders) */}
               <div className="lg:col-span-5">
                 <div className="relative rounded-2xl border border-white/10 bg-surface-card/90 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6">
                   <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                     <div>
                       <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                        Vista previa de orden
+                        Ejemplo ilustrativo · Esquema de orden
                       </p>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-white">
-                        ord_1042
+                        ord_ejemplo
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 font-mono text-[11px] text-brand">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Liquidada
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 font-mono text-[10px] text-slate-300">
+                      <CheckCircle2 className="h-3 w-3 text-brand" />
+                      Ejemplo visual
                     </span>
                   </div>
 
                   <div className="mt-5 rounded-xl border border-white/[0.07] bg-surface-elevated/90 p-4">
                     <div className="flex items-baseline justify-between">
                       <span className="text-xs text-slate-400">
-                        Monto total
+                        Monto ilustrativo
                       </span>
                       <span className="font-mono text-[11px] text-usdc">
-                        Soneium Minato
+                        Soneium Minato (1946)
                       </span>
                     </div>
                     <div className="mt-1 flex items-baseline gap-2">
@@ -207,7 +207,7 @@ export default function LandingPage() {
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-slate-400">
-                      Suscripción BlockMaker Studio · Plan Pro
+                      Ejemplo de concepto · No corresponde a una orden activa
                     </p>
                   </div>
 
@@ -232,17 +232,17 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  {/* Webhook status strip */}
+                  {/* On-chain router note */}
                   <div className="mt-4 flex items-center justify-between rounded-xl border border-brand/20 bg-brand/[0.06] px-3.5 py-2.5 font-mono text-[11px]">
                     <span className="inline-flex items-center gap-2 text-brand">
                       <Webhook className="h-3.5 w-3.5" />
-                      order.paid → POST 200 OK
+                      Split atómico vía PayMakerRouter
                     </span>
                     <Link
                       href="/dashboard"
                       className="text-slate-200 underline decoration-white/25 underline-offset-4 transition hover:text-brand"
                     >
-                      Crear orden
+                      Crear orden real
                     </Link>
                   </div>
                 </div>
@@ -395,21 +395,21 @@ export default function LandingPage() {
                     <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2 text-[11px] text-slate-500">
                       <span className="inline-flex items-center gap-1.5">
                         <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-                        webhook_payload.json
+                        Ejemplo de evento · OrderPaid
                       </span>
-                      <span className="text-brand">event: order.paid</span>
+                      <span className="text-slate-400">Estructura JSON</span>
                     </div>
                     <pre className="overflow-x-auto leading-relaxed text-slate-300">
 {`{
-  "event": "order.paid",
-  "order_id": "ord_1042",
-  "network": "soneium-minato",
+  "event": "OrderPaid",
+  "order_id": "ord_1001",
+  "network": "soneium-minato (1946)",
   "amount_usdc": "250.00",
   "split": {
     "merchant_99": "247.50",
     "protocol_1": "2.50"
   },
-  "tx_hash": "0x9f4a...7a1b"
+  "tx_hash": "0x..."
 }`}
                     </pre>
                   </div>
