@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,70 +19,15 @@ import {
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { useLanguage } from "@/lib/i18n";
+import { formatUsdc } from "@/lib/orders";
 
-const STEPS = [
-  {
-    number: "01",
-    title: "Creás la orden",
-    description:
-      "Definís el monto en USDC, el concepto, tu wallet receptora, expiración y un webhook opcional desde el dashboard o API.",
-    icon: PlusCircle,
-  },
-  {
-    number: "02",
-    title: "Compartís el link",
-    description:
-      "PayMaker genera un enlace limpio tipo pay.blockmaker.xyz/ord_1042 listo para enviar por chat, mail o embeber en tu app.",
-    icon: Link2,
-  },
-  {
-    number: "03",
-    title: "Pago en Soneium",
-    description:
-      "Tu cliente paga en USDC directo contra PayMakerRouter: 99% llega al instante a tu wallet y 1% liquida la comisión sin custodia.",
-    icon: Zap,
-  },
-  {
-    number: "04",
-    title: "Recibo y webhook",
-    description:
-      "Se emite un comprobante digital verificable con hash on-chain y disparamos un webhook firmado hacia tu backend en tiempo real.",
-    icon: BellRing,
-  },
-];
-
-const USE_CASES = [
-  {
-    title: "SaaS & Suscripciones",
-    description:
-      "Cobrá planes mensuales o créditos de API en USDC y activá cuentas automáticamente al recibir el webhook de pago confirmado.",
-    tag: "Webhooks en tiempo real",
-    icon: Code2,
-  },
-  {
-    title: "Agencias & Freelancers",
-    description:
-      "Emití órdenes de cobro profesionales con concepto y vencimiento, sin intermediarios ni retenciones bancarias.",
-    tag: "99% directo a tu wallet",
-    icon: Briefcase,
-  },
-  {
-    title: "E-commerce & Bots",
-    description:
-      "Integrá links de checkout en bots de Telegram, Discord o tiendas digitales con validación determinística por ID de orden.",
-    tag: "Checkout embebible",
-    icon: Bot,
-  },
-  {
-    title: "Eventos & Comunidades",
-    description:
-      "Vendé entradas, membresías o workshops en Soneium con comprobante instantáneo para cada asistente.",
-    tag: "Recibo verificable",
-    icon: Ticket,
-  },
-];
+const STEP_ICONS = [PlusCircle, Link2, Zap, BellRing];
+const USE_CASE_ICONS = [Code2, Briefcase, Bot, Ticket];
 
 export default function LandingPage() {
+  const { locale, t } = useLanguage();
+
   return (
     <div className="relative min-h-screen bg-surface text-slate-100">
       {/* Subtle background grid & top glow */}
@@ -103,15 +50,15 @@ export default function LandingPage() {
               <div className="space-y-7 lg:col-span-7">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.08] px-3.5 py-1.5 font-mono text-[11px] text-brand">
                   <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                  <span>Sin custodia</span>
+                  <span>{t.landing.heroBadgeNonCustodial}</span>
                   <span className="text-brand/40">•</span>
-                  <span>99% comercio / 1% comisión</span>
+                  <span>{t.landing.heroBadgeSplit}</span>
                   <span className="text-brand/40">•</span>
                   <span>Soneium Minato</span>
                 </div>
 
                 <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-                  Órdenes de cobro automáticas en{" "}
+                  {t.landing.heroTitlePrefix}{" "}
                   <span className="bg-gradient-to-r from-brand via-emerald-300 to-usdc bg-clip-text text-transparent">
                     USDC
                   </span>
@@ -119,12 +66,11 @@ export default function LandingPage() {
                 </h1>
 
                 <p className="max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg">
-                  Creá links de pago verificables en segundos. Tus clientes
-                  pagan on-chain sin custodia, el contrato reparte{" "}
+                  {t.landing.heroSubtitleStart}{" "}
                   <span className="font-medium text-slate-200">
-                    99% directo a tu wallet
+                    {t.landing.heroSubtitleHighlight}
                   </span>{" "}
-                  y tu sistema recibe recibo digital y webhook al instante.
+                  {t.landing.heroSubtitleEnd}
                 </p>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -132,14 +78,14 @@ export default function LandingPage() {
                     href="/dashboard"
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-[0_0_32px_rgba(0,229,160,0.28)] transition hover:bg-brand-dark"
                   >
-                    Crear orden en Dashboard
+                    {t.landing.ctaCreateOrder}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <a
                     href="#como-funciona"
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-6 py-3.5 text-sm font-medium text-slate-100 transition hover:border-white/25 hover:bg-white/[0.07]"
                   >
-                    Cómo funciona
+                    {t.landing.ctaHowItWorks}
                   </a>
                 </div>
 
@@ -149,50 +95,50 @@ export default function LandingPage() {
                       99% / 1%
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      Split atómico on-chain
+                      {t.landing.statSplitDesc}
                     </p>
                   </div>
                   <div>
                     <p className="font-mono text-lg font-semibold text-white">
-                      0% custodia
+                      {t.landing.statCustodyValue}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      Fondos directo al comercio
+                      {t.landing.statCustodyDesc}
                     </p>
                   </div>
                   <div>
                     <p className="font-mono text-lg font-semibold text-white">
-                      &lt; 2 seg
+                      {t.landing.statSpeedValue}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      Recibo + webhook real-time
+                      {t.landing.statSpeedDesc}
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Right visual card: Illustrative example (clearly separated from live orders) */}
+              {/* Right visual card: Illustrative example */}
               <div className="lg:col-span-5">
                 <div className="relative rounded-2xl border border-white/10 bg-surface-card/90 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6">
                   <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                     <div>
                       <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                        Ejemplo ilustrativo · Esquema de orden
+                        {t.landing.previewLabel}
                       </p>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-white">
-                        ord_ejemplo
+                        {t.landing.previewOrderId}
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 font-mono text-[10px] text-slate-300">
                       <CheckCircle2 className="h-3 w-3 text-brand" />
-                      Ejemplo visual
+                      {t.landing.previewVisualBadge}
                     </span>
                   </div>
 
                   <div className="mt-5 rounded-xl border border-white/[0.07] bg-surface-elevated/90 p-4">
                     <div className="flex items-baseline justify-between">
                       <span className="text-xs text-slate-400">
-                        Monto ilustrativo
+                        {t.landing.previewAmountLabel}
                       </span>
                       <span className="font-mono text-[11px] text-usdc">
                         Soneium Minato (1946)
@@ -200,14 +146,14 @@ export default function LandingPage() {
                     </div>
                     <div className="mt-1 flex items-baseline gap-2">
                       <span className="font-mono text-3xl font-semibold tracking-tight text-white">
-                        250,00
+                        {formatUsdc(250, locale)}
                       </span>
                       <span className="font-mono text-sm font-medium text-usdc">
                         USDC
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-slate-400">
-                      Ejemplo de concepto · No corresponde a una orden activa
+                      {t.landing.previewConcept}
                     </p>
                   </div>
 
@@ -215,17 +161,20 @@ export default function LandingPage() {
                   <div className="mt-4 space-y-2.5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 font-mono text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">
-                        Comercio <span className="text-brand">(99%)</span>
+                        {t.landing.previewMerchantLabel}{" "}
+                        <span className="text-brand">(99%)</span>
                       </span>
                       <span className="font-medium text-white">
-                        247,50 USDC
+                        {formatUsdc(247.5, locale)} USDC
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">
-                        Comisión PayMaker (1%)
+                        {t.landing.previewFeeLabel}
                       </span>
-                      <span className="text-slate-300">2,50 USDC</span>
+                      <span className="text-slate-300">
+                        {formatUsdc(2.5, locale)} USDC
+                      </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                       <div className="h-full w-[99%] rounded-full bg-gradient-to-r from-brand to-usdc" />
@@ -236,13 +185,13 @@ export default function LandingPage() {
                   <div className="mt-4 flex items-center justify-between rounded-xl border border-brand/20 bg-brand/[0.06] px-3.5 py-2.5 font-mono text-[11px]">
                     <span className="inline-flex items-center gap-2 text-brand">
                       <Webhook className="h-3.5 w-3.5" />
-                      Split atómico vía PayMakerRouter
+                      {t.landing.previewRouterNote}
                     </span>
                     <Link
                       href="/dashboard"
                       className="text-slate-200 underline decoration-white/25 underline-offset-4 transition hover:text-brand"
                     >
-                      Crear orden real
+                      {t.landing.previewCreateReal}
                     </Link>
                   </div>
                 </div>
@@ -258,21 +207,19 @@ export default function LandingPage() {
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="max-w-2xl">
                 <p className="font-mono text-xs uppercase tracking-widest text-brand">
-                  Cómo funciona
+                  {t.landing.howEyebrow}
                 </p>
                 <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                  Del link de cobro al recibo confirmado en cuatro pasos.
+                  {t.landing.howTitle}
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-slate-400 sm:text-base">
-                  Diseñado para operar sin custodia: el contrato enruta los
-                  fondos en una sola transacción y notifica automáticamente a tu
-                  infraestructura.
+                  {t.landing.howSubtitle}
                 </p>
               </div>
 
               <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {STEPS.map((step) => {
-                  const Icon = step.icon;
+                {t.landing.steps.map((step, idx) => {
+                  const Icon = STEP_ICONS[idx] ?? PlusCircle;
                   return (
                     <div
                       key={step.number}
@@ -308,24 +255,24 @@ export default function LandingPage() {
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
                 <div className="max-w-2xl">
                   <p className="font-mono text-xs uppercase tracking-widest text-usdc">
-                    Casos de uso
+                    {t.landing.useCasesEyebrow}
                   </p>
                   <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                    Infraestructura de cobros USDC para equipos digitales.
+                    {t.landing.useCasesTitle}
                   </h2>
                 </div>
                 <Link
                   href="/dashboard"
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-brand transition hover:text-brand-dark"
                 >
-                  Generar una orden ahora
+                  {t.landing.useCasesCta}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
 
               <div className="mt-10 grid gap-5 md:grid-cols-2">
-                {USE_CASES.map((item) => {
-                  const Icon = item.icon;
+                {t.landing.useCases.map((item, idx) => {
+                  const Icon = USE_CASE_ICONS[idx] ?? Code2;
                   return (
                     <div
                       key={item.title}
@@ -359,25 +306,25 @@ export default function LandingPage() {
                 <div className="space-y-4 lg:col-span-7">
                   <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-slate-300">
                     <Layers className="h-3.5 w-3.5 text-brand" />
-                    Stack PayMaker · BlockMaker Ecosystem
+                    {t.landing.readyBadge}
                   </div>
                   <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                    Probá el flujo on-chain en Soneium Minato Testnet.
+                    {t.landing.readyTitle}
                   </h2>
                   <p className="max-w-xl text-sm leading-relaxed text-slate-400">
-                    Generá órdenes desde el dashboard, aprobá{" "}
+                    {t.landing.readyBodyStart}{" "}
                     <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                       mUSDC
                     </code>{" "}
-                    y ejecutá{" "}
+                    {t.landing.readyBodyMid1}{" "}
                     <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                       payOrder
                     </code>{" "}
-                    en{" "}
+                    {t.landing.readyBodyMid2}{" "}
                     <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                       PayMakerRouter.sol
                     </code>{" "}
-                    con reparto atómico 99% / 1% verificable en Blockscout.
+                    {t.landing.readyBodyEnd}
                   </p>
                   <div className="flex flex-wrap gap-3 pt-2">
                     <Link
@@ -385,7 +332,7 @@ export default function LandingPage() {
                       className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-brand-dark"
                     >
                       <CreditCard className="h-4 w-4" />
-                      Abrir Dashboard
+                      {t.landing.readyCta}
                     </Link>
                   </div>
                 </div>
@@ -395,9 +342,11 @@ export default function LandingPage() {
                     <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2 text-[11px] text-slate-500">
                       <span className="inline-flex items-center gap-1.5">
                         <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-                        Ejemplo de evento · OrderPaid
+                        {t.landing.jsonHeaderTitle}
                       </span>
-                      <span className="text-slate-400">Estructura JSON</span>
+                      <span className="text-slate-400">
+                        {t.landing.jsonHeaderRight}
+                      </span>
                     </div>
                     <pre className="overflow-x-auto leading-relaxed text-slate-300">
 {`{

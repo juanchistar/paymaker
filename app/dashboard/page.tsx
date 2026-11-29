@@ -21,6 +21,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
+import { useLanguage } from "@/lib/i18n";
 import { syncOrdersWithChain } from "@/lib/onchain";
 import {
   EXPIRATION_OPTIONS,
@@ -29,7 +30,12 @@ import {
   formatUsdc,
   truncateAddress,
 } from "@/lib/orders";
-import { createOrder, loadOrders, saveOrders } from "@/lib/order-store";
+import {
+  createOrderRecord,
+  fetchOrders,
+  markOrderAsPaidRecord,
+  saveOrders,
+} from "@/lib/order-store";
 import {
   SONEIUM_MINATO_EXPLORER_URL,
   getRouterAddress,
@@ -40,10 +46,13 @@ type FilterStatus = "all" | OrderStatus;
 
 export default function DashboardPage() {
   const wallet = useWallet();
+  const { locale, t } = useLanguage();
+
   const [orders, setOrders] = useState<PayMakerOrder[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [isMinting, setIsMinting] = useState(false);
   const [isSyncingChain, setIsSyncingChain] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const routerAddress = useMemo(() => getRouterAddress(), []);
 
   // Form state
@@ -60,27 +69,50 @@ export default function DashboardPage() {
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [receiptOrder, setReceiptOrder] = useState<PayMakerOrder | null>(null);
 
-  const syncWithSoneiumMinato = useCallback(async (sourceOrders?: PayMakerOrder[]) => {
-    const current = sourceOrders ?? loadOrders();
-    if (current.length === 0) {
-      setOrders([]);
-      return;
-    }
-    setIsSyncingChain(true);
-    try {
-      const reconciled = await syncOrdersWithChain(current);
-      saveOrders(reconciled);
-      setOrders(reconciled);
-    } finally {
-      setIsSyncingChain(false);
-    }
-  }, []);
+  const syncWithSoneiumMinato = useCallback(
+    async (sourceOrders?: PayMakerOrder[]) => {
+      setIsSyncingChain(true);
+      try {
+        const current = sourceOrders ?? (await fetchOrders());
+        if (current.length === 0) {
+          setOrders([]);
+          return;
+        }
+        const reconciled = await syncOrdersWithChain(current);
+        saveOrders(reconciled);
+        setOrders(reconciled);
+
+        // Persistir en Supabase cualquier orden recién confirmada on-chain
+        for (const item of reconciled) {
+          const prev = current.find((o) => o.id === item.id);
+          if (item.status === "paid" && prev?.status !== "paid" && item.txHash) {
+            await markOrderAsPaidRecord(item, {
+              txHash: item.txHash,
+              payerWallet: item.payerWallet ?? "",
+              paidAt: item.paidAt,
+            });
+          }
+        }
+      } finally {
+        setIsSyncingChain(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
-    const local = loadOrders();
-    setOrders(local);
-    setHydrated(true);
-    syncWithSoneiumMinato(local);
+    let active = true;
+    const bootstrap = async () => {
+      const loaded = await fetchOrders();
+      if (!active) return;
+      setOrders(loaded);
+      setHydrated(true);
+      await syncWithSoneiumMinato(loaded);
+    };
+    bootstrap();
+    return () => {
+      active = false;
+    };
   }, [syncWithSoneiumMinato]);
 
   useEffect(() => {
@@ -128,7 +160,7 @@ export default function DashboardPage() {
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      // Fallback silencioso si el navegador restringe clipboard
+      // Ignore clipboard errors
     }
     setCopiedId(orderId);
     setTimeout(() => {
@@ -136,38 +168,41 @@ export default function DashboardPage() {
     }, 1800);
   }
 
-  function handleCreateOrder(e: FormEvent) {
+  async function handleCreateOrder(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
 
     if (parsedAmount <= 0) {
-      setFormError("Ingresá un monto válido mayor a 0 USDC.");
+      setFormError(t.dashboard.errInvalidAmount);
       return;
     }
     if (!concept.trim()) {
-      setFormError("Ingresá un concepto o referencia para la orden.");
+      setFormError(t.dashboard.errMissingConcept);
       return;
     }
     if (!isAddress(merchantWallet.trim())) {
-      setFormError(
-        "Ingresá una wallet receptora EVM válida (0x...) para cobrar on-chain."
-      );
+      setFormError(t.dashboard.errInvalidWallet);
       return;
     }
 
-    const { order, nextOrders } = createOrder(orders, {
-      amountUsdc: Math.round(parsedAmount * 100) / 100,
-      concept,
-      merchantWallet,
-      webhookUrl,
-      expiration,
-    });
+    setIsCreating(true);
+    try {
+      const { order, nextOrders } = await createOrderRecord(orders, {
+        amountUsdc: Math.round(parsedAmount * 100) / 100,
+        concept,
+        merchantWallet,
+        webhookUrl,
+        expiration,
+      });
 
-    setOrders(nextOrders);
-    setLastCreated(order);
-    setConcept("");
-    setWebhookUrl("");
-    setFilter("all");
+      setOrders(nextOrders);
+      setLastCreated(order);
+      setConcept("");
+      setWebhookUrl("");
+      setFilter("all");
+    } finally {
+      setIsCreating(false);
+    }
   }
 
   return (
@@ -185,14 +220,13 @@ export default function DashboardPage() {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs uppercase tracking-widest text-brand">
-                Panel de comercio · Soneium Minato Testnet
+                {t.dashboard.eyebrow}
               </p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                Órdenes de cobro en mUSDC
+                {t.dashboard.title}
               </h1>
               <p className="mt-1 text-sm text-slate-400">
-                Generá links de pago verificables y cobrá on-chain vía
-                PayMakerRouter (99% comercio / 1% comisión).
+                {t.dashboard.subtitle}
               </p>
             </div>
             <button
@@ -206,7 +240,9 @@ export default function DashboardPage() {
                   isSyncingChain ? "animate-spin" : ""
                 }`}
               />
-              {isSyncingChain ? "Verificando RPC..." : "Sincronizar on-chain"}
+              {isSyncingChain
+                ? t.dashboard.syncingButton
+                : t.dashboard.syncButton}
             </button>
           </div>
 
@@ -221,16 +257,17 @@ export default function DashboardPage() {
                 {wallet.isConnected ? (
                   wallet.isCorrectNetwork ? (
                     <span className="rounded-full border border-brand/30 bg-brand/10 px-2 py-0.5 font-mono text-[10px] text-brand">
-                      Conectada · {truncateAddress(wallet.address ?? "", 6, 4)}
+                      {t.dashboard.walletConnected} ·{" "}
+                      {truncateAddress(wallet.address ?? "", 6, 4)}
                     </span>
                   ) : (
                     <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
-                      Red incorrecta (Chain ID {wallet.chainId ?? "?"})
+                      {t.dashboard.walletWrongNetwork(wallet.chainId)}
                     </span>
                   )
                 ) : (
                   <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-slate-400">
-                    Wallet desconectada
+                    {t.dashboard.walletDisconnected}
                   </span>
                 )}
               </div>
@@ -239,11 +276,11 @@ export default function DashboardPage() {
                 {wallet.isConnected && wallet.isCorrectNetwork ? (
                   wallet.musdcAddress ? (
                     <>
-                      Saldo mUSDC:{" "}
+                      {t.dashboard.balanceLabel}{" "}
                       <strong className="text-usdc">
                         {wallet.musdcBalance !== null
-                          ? `${formatUsdc(parseFloat(wallet.musdcBalance))} mUSDC`
-                          : "Consultando..."}
+                          ? `${formatUsdc(parseFloat(wallet.musdcBalance), locale)} mUSDC`
+                          : t.dashboard.balanceQuerying}
                       </strong>{" "}
                       <a
                         href={`${SONEIUM_MINATO_EXPLORER_URL}/address/${wallet.musdcAddress}`}
@@ -255,7 +292,7 @@ export default function DashboardPage() {
                       </a>
                       {routerAddress && (
                         <>
-                          {" · Router: "}
+                          {` · ${t.dashboard.routerLabel} `}
                           <a
                             href={`${SONEIUM_MINATO_EXPLORER_URL}/address/${routerAddress}`}
                             target="_blank"
@@ -268,10 +305,10 @@ export default function DashboardPage() {
                       )}
                     </>
                   ) : (
-                    "Configurá NEXT_PUBLIC_MOCK_USDC_ADDRESS en .env.local para leer tu saldo mUSDC."
+                    t.dashboard.envMissingNotice
                   )
                 ) : (
-                  "Conectá MetaMask para ver tu saldo de mUSDC (6 decimales) en Minato."
+                  t.dashboard.connectHint
                 )}
               </p>
               {wallet.error && (
@@ -288,7 +325,9 @@ export default function DashboardPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-usdc px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300 disabled:opacity-60"
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  {wallet.isConnecting ? "Conectando..." : "Conectar MetaMask"}
+                  {wallet.isConnecting
+                    ? t.dashboard.connecting
+                    : t.dashboard.connectMetaMask}
                 </button>
               ) : !wallet.isCorrectNetwork ? (
                 <>
@@ -299,15 +338,15 @@ export default function DashboardPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
                   >
                     {wallet.isSwitchingNetwork
-                      ? "Cambiando red..."
-                      : "Cambiar a Soneium Minato"}
+                      ? t.dashboard.switchingNetwork
+                      : t.dashboard.switchToMinato}
                   </button>
                   <button
                     type="button"
                     onClick={wallet.disconnect}
                     className="rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:text-white"
                   >
-                    Desconectar
+                    {t.dashboard.disconnect}
                   </button>
                 </>
               ) : (
@@ -324,7 +363,9 @@ export default function DashboardPage() {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-usdc/35 bg-usdc/10 px-3 py-2 text-xs font-medium text-usdc transition hover:bg-usdc/20 disabled:opacity-60"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      {isMinting ? "Acuñando..." : "Acuñar 1,000 mUSDC"}
+                      {isMinting
+                        ? t.dashboard.mintingButton
+                        : t.dashboard.mintButton}
                     </button>
                   )}
                   <button
@@ -332,7 +373,7 @@ export default function DashboardPage() {
                     onClick={wallet.disconnect}
                     className="rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
                   >
-                    Desconectar
+                    {t.dashboard.disconnect}
                   </button>
                 </>
               )}
@@ -342,29 +383,29 @@ export default function DashboardPage() {
           {/* KPI Strip */}
           <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-2xl border border-white/[0.08] bg-surface-card/80 p-4">
-              <p className="text-xs text-slate-400">Volumen cobrado</p>
+              <p className="text-xs text-slate-400">{t.dashboard.kpiVolume}</p>
               <p className="mt-2 font-mono text-2xl font-semibold text-white">
-                {formatUsdc(metrics.totalCollected)}{" "}
-                <span className="text-xs font-normal text-usdc">USDC</span>
+                {formatUsdc(metrics.totalCollected, locale)}{" "}
+                <span className="text-xs font-normal text-usdc">mUSDC</span>
               </p>
             </div>
             <div className="rounded-2xl border border-white/[0.08] bg-surface-card/80 p-4">
-              <p className="text-xs text-slate-400">Órdenes pagadas</p>
+              <p className="text-xs text-slate-400">{t.dashboard.kpiPaid}</p>
               <p className="mt-2 font-mono text-2xl font-semibold text-brand">
                 {metrics.paidCount}
               </p>
             </div>
             <div className="rounded-2xl border border-white/[0.08] bg-surface-card/80 p-4">
-              <p className="text-xs text-slate-400">Pendientes</p>
+              <p className="text-xs text-slate-400">{t.dashboard.kpiPending}</p>
               <p className="mt-2 font-mono text-2xl font-semibold text-amber-300">
                 {metrics.pendingCount}
               </p>
             </div>
             <div className="rounded-2xl border border-white/[0.08] bg-surface-card/80 p-4">
-              <p className="text-xs text-slate-400">Comisión protocolo (1%)</p>
+              <p className="text-xs text-slate-400">{t.dashboard.kpiFees}</p>
               <p className="mt-2 font-mono text-2xl font-semibold text-slate-200">
-                {formatUsdc(metrics.totalFees)}{" "}
-                <span className="text-xs font-normal text-slate-400">USDC</span>
+                {formatUsdc(metrics.totalFees, locale)}{" "}
+                <span className="text-xs font-normal text-slate-400">mUSDC</span>
               </p>
             </div>
           </div>
@@ -376,10 +417,10 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-white">
-                    Nueva orden de cobro
+                    {t.dashboard.formTitle}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    Red: Soneium Minato Testnet · Chain ID 1946
+                    {t.dashboard.formNetwork}
                   </p>
                 </div>
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand/25 bg-brand/10 text-brand">
@@ -388,17 +429,17 @@ export default function DashboardPage() {
               </div>
 
               <form onSubmit={handleCreateOrder} className="mt-5 space-y-4">
-                {/* Monto */}
+                {/* Amount */}
                 <div>
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="amount"
                       className="text-xs font-medium text-slate-300"
                     >
-                      Monto en USDC *
+                      {t.dashboard.fieldAmount}
                     </label>
                     <div className="flex gap-1.5">
-                      {[50, 150, 250, 500].map((preset) => (
+                      {[10, 25, 100, 250].map((preset) => (
                         <button
                           key={preset}
                           type="button"
@@ -423,34 +464,34 @@ export default function DashboardPage() {
                       className="w-full rounded-xl border border-white/10 bg-surface-elevated px-3.5 py-2.5 pr-16 font-mono text-sm text-white placeholder:text-slate-600 focus:border-brand/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
                     />
                     <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-semibold text-usdc">
-                      USDC
+                      mUSDC
                     </span>
                   </div>
 
                   {/* Live split preview */}
                   <div className="mt-2 flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 font-mono text-[11px] text-slate-400">
                     <span>
-                      Comercio (99%):{" "}
+                      {t.dashboard.merchantSplitLabel}{" "}
                       <strong className="text-brand">
-                        {formatUsdc(liveSplit.merchantAmount)}
+                        {formatUsdc(liveSplit.merchantAmount, locale)}
                       </strong>
                     </span>
                     <span>
-                      Fee (1%):{" "}
+                      {t.dashboard.feeSplitLabel}{" "}
                       <strong className="text-slate-200">
-                        {formatUsdc(liveSplit.feeAmount)}
+                        {formatUsdc(liveSplit.feeAmount, locale)}
                       </strong>
                     </span>
                   </div>
                 </div>
 
-                {/* Concepto */}
+                {/* Concept */}
                 <div>
                   <label
                     htmlFor="concept"
                     className="text-xs font-medium text-slate-300"
                   >
-                    Concepto / referencia *
+                    {t.dashboard.fieldConcept}
                   </label>
                   <input
                     id="concept"
@@ -458,12 +499,12 @@ export default function DashboardPage() {
                     required
                     value={concept}
                     onChange={(e) => setConcept(e.target.value)}
-                    placeholder="Ej. Servicio de diseño Web3 · Factura #104"
+                    placeholder={t.dashboard.fieldConceptPlaceholder}
                     className="mt-1.5 w-full rounded-xl border border-white/10 bg-surface-elevated px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-brand/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
                   />
                 </div>
 
-                {/* Wallet receptora */}
+                {/* Receiving wallet */}
                 <div>
                   <div className="flex items-center justify-between">
                     <label
@@ -471,7 +512,7 @@ export default function DashboardPage() {
                       className="flex items-center gap-1.5 text-xs font-medium text-slate-300"
                     >
                       <Wallet className="h-3.5 w-3.5 text-slate-400" />
-                      Wallet receptora
+                      {t.dashboard.fieldWallet}
                     </label>
                     {wallet.address && (
                       <button
@@ -479,7 +520,7 @@ export default function DashboardPage() {
                         onClick={() => setMerchantWallet(wallet.address ?? "")}
                         className="font-mono text-[10px] text-usdc transition hover:underline"
                       >
-                        Usar mi wallet
+                        {t.dashboard.useMyWallet}
                       </button>
                     )}
                   </div>
@@ -488,21 +529,21 @@ export default function DashboardPage() {
                     type="text"
                     value={merchantWallet}
                     onChange={(e) => setMerchantWallet(e.target.value)}
-                    placeholder="0x71C94E8b2A04fC3e891B34a2D5E10C8B6a119A21"
+                    placeholder="0x..."
                     className="mt-1.5 w-full rounded-xl border border-white/10 bg-surface-elevated px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:border-brand/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
                   />
                 </div>
 
-                {/* Webhook URL opcional */}
+                {/* Optional webhook URL */}
                 <div>
                   <label
                     htmlFor="webhook"
                     className="flex items-center gap-1.5 text-xs font-medium text-slate-300"
                   >
                     <Webhook className="h-3.5 w-3.5 text-slate-400" />
-                    webhook_url{" "}
+                    {t.dashboard.fieldWebhook}{" "}
                     <span className="font-normal text-slate-500">
-                      (opcional)
+                      {t.dashboard.optional}
                     </span>
                   </label>
                   <input
@@ -510,16 +551,16 @@ export default function DashboardPage() {
                     type="url"
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://api.tu-app.xyz/webhooks/paymaker"
+                    placeholder="https://api.your-app.xyz/webhooks/paymaker"
                     className="mt-1.5 w-full rounded-xl border border-white/10 bg-surface-elevated px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:border-brand/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
                   />
                 </div>
 
-                {/* Expiración */}
+                {/* Expiration */}
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
                     <Clock className="h-3.5 w-3.5 text-slate-400" />
-                    Expiración de la orden
+                    {t.dashboard.fieldExpiration}
                   </label>
                   <div className="mt-1.5 grid grid-cols-4 gap-2">
                     {EXPIRATION_OPTIONS.map((opt) => {
@@ -535,7 +576,7 @@ export default function DashboardPage() {
                               : "border-white/10 bg-surface-elevated text-slate-400 hover:border-white/20 hover:text-slate-200"
                           }`}
                         >
-                          {opt.label}
+                          {t.expiration[opt.value]}
                         </button>
                       );
                     })}
@@ -550,10 +591,11 @@ export default function DashboardPage() {
 
                 <button
                   type="submit"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-slate-950 shadow-[0_0_24px_rgba(0,229,160,0.24)] transition hover:bg-brand-dark"
+                  disabled={isCreating}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-slate-950 shadow-[0_0_24px_rgba(0,229,160,0.24)] transition hover:bg-brand-dark disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
-                  Generar orden de cobro
+                  {t.dashboard.submitOrder}
                 </button>
               </form>
 
@@ -563,20 +605,20 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-brand">
                       <CheckCircle2 className="h-4 w-4" />
-                      Orden creada: {lastCreated.id}
+                      {t.dashboard.createdTitle} {lastCreated.id}
                     </span>
                     <button
                       type="button"
                       onClick={() => setLastCreated(null)}
                       className="text-slate-400 transition hover:text-white"
-                      aria-label="Cerrar aviso"
+                      aria-label={t.dashboard.closeNotice}
                     >
                       <X className="h-4 w-4" />
                     </button>
                   </div>
                   <p className="mt-1.5 font-mono text-[11px] text-slate-300">
-                    /{lastCreated.id} · {formatUsdc(lastCreated.amountUsdc)}{" "}
-                    USDC
+                    /{lastCreated.id} ·{" "}
+                    {formatUsdc(lastCreated.amountUsdc, locale)} mUSDC
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
@@ -587,12 +629,12 @@ export default function DashboardPage() {
                       {copiedId === lastCreated.id ? (
                         <>
                           <Check className="h-3.5 w-3.5" />
-                          Link copiado
+                          {t.dashboard.copiedLink}
                         </>
                       ) : (
                         <>
                           <Copy className="h-3.5 w-3.5" />
-                          Copiar link
+                          {t.dashboard.copyLink}
                         </>
                       )}
                     </button>
@@ -600,7 +642,7 @@ export default function DashboardPage() {
                       href={`/${lastCreated.id}`}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-brand-dark"
                     >
-                      Abrir checkout
+                      {t.dashboard.openCheckout}
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -608,11 +650,11 @@ export default function DashboardPage() {
               )}
             </section>
 
-            {/* Orders Table / Cards */}
+            {/* Orders List */}
             <section className="space-y-4 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-semibold text-white">
-                  Órdenes en sesión{" "}
+                  {t.dashboard.ordersHeading}{" "}
                   <span className="ml-1 font-mono text-xs font-normal text-slate-500">
                     ({filteredOrders.length})
                   </span>
@@ -620,10 +662,10 @@ export default function DashboardPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { id: "all", label: "Todas" },
-                      { id: "pending", label: "Pendientes" },
-                      { id: "paid", label: "Pagadas" },
-                      { id: "expired", label: "Expiradas" },
+                      { id: "all", label: t.dashboard.filterAll },
+                      { id: "pending", label: t.dashboard.filterPending },
+                      { id: "paid", label: t.dashboard.filterPaid },
+                      { id: "expired", label: t.dashboard.filterExpired },
                     ] as { id: FilterStatus; label: string }[]
                   ).map((tab) => (
                     <button
@@ -644,15 +686,15 @@ export default function DashboardPage() {
 
               {!hydrated ? (
                 <div className="rounded-2xl border border-white/[0.08] bg-surface-card/60 p-8 text-center font-mono text-xs text-slate-500">
-                  Cargando órdenes...
+                  {t.dashboard.loadingOrders}
                 </div>
               ) : filteredOrders.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 bg-surface-card/40 p-10 text-center">
                   <p className="text-sm text-slate-300">
-                    No hay órdenes con este filtro.
+                    {t.dashboard.emptyTitle}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    Creá una nueva orden desde el formulario o cambiá el filtro.
+                    {t.dashboard.emptySubtitle}
                   </p>
                 </div>
               ) : (
@@ -689,24 +731,32 @@ export default function DashboardPage() {
                             </p>
                             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-slate-500">
                               <span>
-                                Wallet: {truncateAddress(order.merchantWallet)}
+                                {t.dashboard.walletPrefix}{" "}
+                                {truncateAddress(order.merchantWallet)}
                               </span>
-                              <span>Expira: {order.expirationLabel}</span>
-                              <span>Creada: {formatDateTime(order.createdAt)}</span>
+                              <span>
+                                {t.dashboard.expiresPrefix}{" "}
+                                {order.expirationLabel}
+                              </span>
+                              <span>
+                                {t.dashboard.createdPrefix}{" "}
+                                {formatDateTime(order.createdAt, locale)}
+                              </span>
                             </div>
                           </div>
 
                           <div className="text-right">
                             <p className="font-mono text-lg font-semibold text-white">
-                              {formatUsdc(order.amountUsdc)}{" "}
+                              {formatUsdc(order.amountUsdc, locale)}{" "}
                               <span className="text-xs font-medium text-usdc">
-                                USDC
+                                mUSDC
                               </span>
                             </p>
                             <p className="font-mono text-[10px] text-slate-500">
-                              Neto 99%:{" "}
+                              {t.dashboard.net99Prefix}{" "}
                               {formatUsdc(
-                                calculateSplit(order.amountUsdc).merchantAmount
+                                calculateSplit(order.amountUsdc).merchantAmount,
+                                locale
                               )}
                             </p>
                           </div>
@@ -722,12 +772,12 @@ export default function DashboardPage() {
                               {isCopied ? (
                                 <>
                                   <Check className="h-3.5 w-3.5 text-brand" />
-                                  Copiado
+                                  {t.dashboard.copied}
                                 </>
                               ) : (
                                 <>
                                   <Copy className="h-3.5 w-3.5" />
-                                  Copiar link
+                                  {t.dashboard.copyLink}
                                 </>
                               )}
                             </button>
@@ -736,7 +786,7 @@ export default function DashboardPage() {
                               href={`/${order.id}`}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-usdc/40 hover:text-usdc"
                             >
-                              Abrir checkout
+                              {t.dashboard.openCheckout}
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Link>
                           </div>
@@ -747,7 +797,7 @@ export default function DashboardPage() {
                                 href={`/${order.id}`}
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-brand/35 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand hover:text-slate-950"
                               >
-                                Pagar on-chain
+                                {t.dashboard.payOnChain}
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </Link>
                             )}
@@ -758,12 +808,12 @@ export default function DashboardPage() {
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-usdc/35 bg-usdc/10 px-3 py-1.5 text-xs font-semibold text-usdc transition hover:bg-usdc/20"
                               >
                                 <FileText className="h-3.5 w-3.5" />
-                                Ver recibo
+                                {t.dashboard.viewReceipt}
                               </button>
                             )}
                             {order.status === "expired" && (
                               <span className="font-mono text-[11px] text-rose-300/80">
-                                Link vencido
+                                {t.dashboard.expiredLink}
                               </span>
                             )}
                           </div>
@@ -793,7 +843,7 @@ export default function DashboardPage() {
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-wider text-brand">
-                  Recibo on-chain · Soneium Minato
+                  {t.dashboard.modalEyebrow}
                 </p>
                 <h3 className="mt-1 font-mono text-lg font-semibold text-white">
                   {receiptOrder.id}
@@ -803,7 +853,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setReceiptOrder(null)}
                 className="rounded-lg border border-white/10 p-1.5 text-slate-400 transition hover:text-white"
-                aria-label="Cerrar recibo"
+                aria-label={t.dashboard.modalCloseAria}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -812,10 +862,12 @@ export default function DashboardPage() {
             <div className="mt-4 space-y-3 text-xs">
               <div className="rounded-xl border border-brand/25 bg-brand/[0.07] p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-300">Total pagado</span>
+                  <span className="text-slate-300">
+                    {t.dashboard.modalTotalPaid}
+                  </span>
                   <span className="font-mono text-xl font-semibold text-white">
-                    {formatUsdc(receiptOrder.amountUsdc)}{" "}
-                    <span className="text-xs text-usdc">USDC</span>
+                    {formatUsdc(receiptOrder.amountUsdc, locale)}{" "}
+                    <span className="text-xs text-usdc">mUSDC</span>
                   </span>
                 </div>
                 <p className="mt-1 text-slate-400">{receiptOrder.concept}</p>
@@ -823,26 +875,32 @@ export default function DashboardPage() {
 
               <div className="space-y-2 rounded-xl border border-white/[0.08] bg-surface-elevated p-4 font-mono">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Comercio (99%)</span>
+                  <span className="text-slate-400">
+                    {t.dashboard.modalMerchant99}
+                  </span>
                   <span className="text-brand">
                     {formatUsdc(
-                      calculateSplit(receiptOrder.amountUsdc).merchantAmount
+                      calculateSplit(receiptOrder.amountUsdc).merchantAmount,
+                      locale
                     )}{" "}
-                    USDC
+                    mUSDC
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Comisión PayMaker (1%)</span>
+                  <span className="text-slate-400">
+                    {t.dashboard.modalFee1}
+                  </span>
                   <span className="text-slate-200">
                     {formatUsdc(
-                      calculateSplit(receiptOrder.amountUsdc).feeAmount
+                      calculateSplit(receiptOrder.amountUsdc).feeAmount,
+                      locale
                     )}{" "}
-                    USDC
+                    mUSDC
                   </span>
                 </div>
                 <div className="border-t border-white/[0.07] pt-2">
                   <span className="block text-[10px] text-slate-500">
-                    Tx Hash (Soneium Minato)
+                    {t.dashboard.modalTxHashLabel}
                   </span>
                   {receiptOrder.txHash ? (
                     <a
@@ -861,9 +919,11 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <div className="flex justify-between pt-1 text-[11px]">
-                  <span className="text-slate-500">Confirmada</span>
+                  <span className="text-slate-500">
+                    {t.dashboard.modalConfirmed}
+                  </span>
                   <span className="text-slate-300">
-                    {formatDateTime(receiptOrder.paidAt)}
+                    {formatDateTime(receiptOrder.paidAt, locale)}
                   </span>
                 </div>
               </div>
@@ -875,13 +935,13 @@ export default function DashboardPage() {
                 onClick={() => setReceiptOrder(null)}
                 className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-slate-300 transition hover:text-white"
               >
-                Cerrar
+                {t.dashboard.modalClose}
               </button>
               <Link
                 href={`/${receiptOrder.id}`}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-brand-dark"
               >
-                Ver página pública
+                {t.dashboard.modalPublicPage}
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             </div>

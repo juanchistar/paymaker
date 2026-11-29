@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Globe, LayoutDashboard } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 import { BrandLogo } from "./BrandLogo";
 import { WalletButton } from "./WalletButton";
 import { useWallet } from "./WalletProvider";
@@ -11,12 +12,18 @@ interface NavbarProps {
 }
 
 export function Navbar({ variant = "landing" }: NavbarProps) {
-  const { isConnected, isCorrectNetwork, chainId, switchToMinato, isSwitchingNetwork } =
-    useWallet();
+  const {
+    isConnected,
+    isCorrectNetwork,
+    chainId,
+    switchToMinato,
+    isSwitchingNetwork,
+  } = useWallet();
+  const { locale, setLocale, t } = useLanguage();
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-surface/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <BrandLogo className="shrink-0" />
 
         {variant === "landing" && (
@@ -25,13 +32,13 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               href="#como-funciona"
               className="transition-colors hover:text-white"
             >
-              Cómo funciona
+              {t.nav.howItWorks}
             </a>
             <a
               href="#casos-de-uso"
               className="transition-colors hover:text-white"
             >
-              Casos de uso
+              {t.nav.useCases}
             </a>
             <a
               href="https://blockmaker.xyz"
@@ -56,35 +63,69 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               >
                 <AlertTriangle className="h-3 w-3 text-amber-300" />
                 {isSwitchingNetwork
-                  ? "Cambiando a Soneium Minato..."
-                  : `Red incorrecta (Chain ID ${chainId ?? "?"}) · Cambiar a Minato (1946)`}
+                  ? t.nav.switchingNetwork
+                  : t.nav.wrongNetworkBanner(chainId)}
               </button>
             ) : (
               <div className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.08] px-3 py-1 font-mono text-[11px] text-brand">
                 <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                Soneium Minato Testnet · Chain ID 1946
+                {t.nav.networkBadge}
               </div>
             )}
           </div>
         )}
 
         <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Language switcher ES / EN */}
+          <div
+            role="group"
+            aria-label="Language selector"
+            className="inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.03] p-0.5 font-mono text-[11px]"
+          >
+            <Globe className="mx-1.5 hidden h-3 w-3 text-slate-500 sm:block" />
+            <button
+              type="button"
+              onClick={() => setLocale("es")}
+              aria-pressed={locale === "es"}
+              className={`rounded-md px-2 py-1 transition ${
+                locale === "es"
+                  ? "bg-brand/20 font-semibold text-brand"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              ES
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocale("en")}
+              aria-pressed={locale === "en"}
+              className={`rounded-md px-2 py-1 transition ${
+                locale === "en"
+                  ? "bg-brand/20 font-semibold text-brand"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           <WalletButton />
+
           {variant === "landing" ? (
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-[0_0_24px_rgba(0,229,160,0.22)] transition hover:bg-brand-dark"
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Ir al Dashboard</span>
-              <span className="sm:hidden">Dashboard</span>
+              <span className="hidden sm:inline">{t.nav.goToDashboard}</span>
+              <span className="sm:hidden">{t.nav.dashboardShort}</span>
             </Link>
           ) : variant === "dashboard" ? (
             <Link
               href="/"
               className="hidden rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white sm:inline-flex"
             >
-              Landing
+              {t.nav.landing}
             </Link>
           ) : (
             <Link
@@ -92,7 +133,7 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] sm:inline-flex"
             >
               <LayoutDashboard className="h-3.5 w-3.5 text-brand" />
-              Panel
+              {t.nav.panel}
             </Link>
           )}
         </div>

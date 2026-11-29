@@ -29,8 +29,8 @@ export function calculateSplit(amountUsdc: number): SplitBreakdown {
   };
 }
 
-export function formatUsdc(amount: number): string {
-  return new Intl.NumberFormat("es-AR", {
+export function formatUsdc(amount: number, locale: "es" | "en" = "es"): string {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "es-AR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
@@ -42,10 +42,10 @@ export function truncateAddress(address: string, start = 6, end = 4): string {
   return `${address.slice(0, start)}...${address.slice(-end)}`;
 }
 
-export function formatDateTime(iso?: string): string {
+export function formatDateTime(iso?: string, locale: "es" | "en" = "es"): string {
   if (!iso) return "—";
   try {
-    return new Intl.DateTimeFormat("es-AR", {
+    return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-AR", {
       day: "2-digit",
       month: "short",
       year: "numeric",

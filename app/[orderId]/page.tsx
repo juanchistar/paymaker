@@ -22,6 +22,8 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useWallet } from "@/components/WalletProvider";
+import { useLanguage } from "@/lib/i18n";
+import { verifyOrderOnChain } from "@/lib/onchain";
 import {
   NETWORK_LABEL,
   calculateSplit,
@@ -30,11 +32,9 @@ import {
   truncateAddress,
 } from "@/lib/orders";
 import {
-  findOrderById,
-  loadOrders,
-  markOrderAsPaid,
+  fetchOrderById,
+  markOrderAsPaidRecord,
 } from "@/lib/order-store";
-import { verifyOrderOnChain } from "@/lib/onchain";
 import {
   MOCK_USDC_ABI,
   PAYMAKER_ROUTER_ABI,
@@ -49,6 +49,7 @@ export default function PublicCheckoutPage() {
   const params = useParams<{ orderId: string }>();
   const orderId = params?.orderId ?? "";
   const wallet = useWallet();
+  const { locale, t } = useLanguage();
 
   const [order, setOrder] = useState<PayMakerOrder | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -60,9 +61,17 @@ export default function PublicCheckoutPage() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   useEffect(() => {
-    const stored = loadOrders();
-    setOrder(findOrderById(stored, orderId));
-    setHydrated(true);
+    let active = true;
+    const load = async () => {
+      const found = await fetchOrderById(orderId);
+      if (!active) return;
+      setOrder(found);
+      setHydrated(true);
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [orderId]);
 
   const split = useMemo(
@@ -86,25 +95,23 @@ export default function PublicCheckoutPage() {
     requiredAmountRaw > BigInt(0) && allowanceRaw >= requiredAmountRaw;
 
   const refreshOnChainState = useCallback(async () => {
-    // 1. Verificar estado real de la orden contra Soneium Minato RPC (incluso sin wallet conectada)
+    // 1. Verify real order state against Soneium Minato RPC (even before MetaMask connects)
     if (order?.id && routerAddress) {
       const verification = await verifyOrderOnChain(order.id);
       setAlreadyPaidOnChain(verification.isPaid);
       if (verification.isPaid && order.status !== "paid") {
-        const current = loadOrders();
-        const { updatedOrder } = markOrderAsPaid(current, order.id, {
+        const { updatedOrder } = await markOrderAsPaidRecord(order, {
           txHash: verification.txHash ?? order.txHash ?? "",
           payerWallet: verification.payerWallet ?? order.payerWallet ?? "",
+          paidAt: verification.paidAt,
         });
-        if (updatedOrder) {
-          setOrder(updatedOrder);
-        }
+        setOrder(updatedOrder);
       }
     } else {
       setAlreadyPaidOnChain(false);
     }
 
-    // 2. Consultar allowance real en mUSDC si MetaMask está conectada en Minato (1946)
+    // 2. Check mUSDC allowance when MetaMask is connected on Minato (1946)
     if (
       typeof window === "undefined" ||
       !window.ethereum ||
@@ -129,10 +136,7 @@ export default function PublicCheckoutPage() {
       setAllowanceRaw(BigInt(0));
     }
   }, [
-    order?.id,
-    order?.status,
-    order?.txHash,
-    order?.payerWallet,
+    order,
     wallet.address,
     wallet.isCorrectNetwork,
     wallet.musdcAddress,
@@ -176,11 +180,7 @@ export default function PublicCheckoutPage() {
       await tx.wait();
       await refreshOnChainState();
     } catch (err) {
-      setTxError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo aprobar el gasto de mUSDC."
-      );
+      setTxError(err instanceof Error ? err.message : t.checkout.errApprove);
     } finally {
       setIsApproving(false);
     }
@@ -213,28 +213,19 @@ export default function PublicCheckoutPage() {
       );
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) {
-        throw new Error(
-          "La transacción fue revertida on-chain en Soneium Minato."
-        );
+        throw new Error(t.checkout.errReverted);
       }
       const confirmedHash = (receipt.hash ?? tx.hash) as string;
 
-      const current = loadOrders();
-      const { updatedOrder } = markOrderAsPaid(current, order.id, {
+      const { updatedOrder } = await markOrderAsPaidRecord(order, {
         txHash: confirmedHash,
         payerWallet: wallet.address,
       });
-      if (updatedOrder) {
-        setOrder(updatedOrder);
-      }
+      setOrder(updatedOrder);
       await wallet.refreshBalance();
       await refreshOnChainState();
     } catch (err) {
-      setTxError(
-        err instanceof Error
-          ? err.message
-          : "Error al ejecutar payOrder en PayMakerRouter."
-      );
+      setTxError(err instanceof Error ? err.message : t.checkout.errPayOrder);
     } finally {
       setIsSendingOnChain(false);
     }
@@ -243,16 +234,16 @@ export default function PublicCheckoutPage() {
   function buildReceiptText(o: PayMakerOrder): string {
     const s = calculateSplit(o.amountUsdc);
     return [
-      `PayMaker — Recibo On-Chain (Soneium Minato)`,
-      `Orden: ${o.id}`,
-      `Concepto: ${o.concept}`,
-      `Total: ${formatUsdc(o.amountUsdc)} mUSDC`,
-      `Comercio (99%): ${formatUsdc(s.merchantAmount)} mUSDC -> ${o.merchantWallet}`,
-      `Comisión PayMaker (1%): ${formatUsdc(s.feeAmount)} mUSDC`,
-      `Red: Soneium Minato Testnet (Chain ID 1946)`,
-      `Tx Hash: ${o.txHash ?? "—"}`,
-      `Explorer: ${o.txHash ? `${SONEIUM_MINATO_EXPLORER_URL}/tx/${o.txHash}` : "—"}`,
-      `Confirmado: ${formatDateTime(o.paidAt)}`,
+      t.checkout.receiptTitle,
+      `${t.checkout.receiptOrder}: ${o.id}`,
+      `${t.checkout.receiptConcept}: ${o.concept}`,
+      `${t.checkout.receiptTotal}: ${formatUsdc(o.amountUsdc, locale)} mUSDC`,
+      `${t.checkout.receiptMerchant}: ${formatUsdc(s.merchantAmount, locale)} mUSDC -> ${o.merchantWallet}`,
+      `${t.checkout.receiptFee}: ${formatUsdc(s.feeAmount, locale)} mUSDC`,
+      `${t.checkout.receiptNetwork}: ${t.checkout.networkValue}`,
+      `${t.checkout.receiptTxHash}: ${o.txHash ?? "—"}`,
+      `${t.checkout.receiptExplorer}: ${o.txHash ? `${SONEIUM_MINATO_EXPLORER_URL}/tx/${o.txHash}` : "—"}`,
+      `${t.checkout.receiptConfirmed}: ${formatDateTime(o.paidAt, locale)}`,
     ].join("\n");
   }
 
@@ -277,7 +268,7 @@ export default function PublicCheckoutPage() {
               className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Volver al Dashboard
+              {t.checkout.backToDashboard}
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-usdc/25 bg-usdc/10 px-3 py-1 font-mono text-[11px] text-usdc">
               <Radio className="h-3 w-3" />
@@ -287,26 +278,25 @@ export default function PublicCheckoutPage() {
 
           {!hydrated ? (
             <div className="rounded-3xl border border-white/10 bg-surface-card/90 p-10 text-center font-mono text-xs text-slate-400">
-              Cargando orden de pago...
+              {t.checkout.loading}
             </div>
           ) : !order ? (
             <div className="rounded-3xl border border-white/10 bg-surface-card/90 p-10 text-center">
               <p className="font-mono text-xs uppercase tracking-wider text-amber-300">
-                Orden no encontrada
+                {t.checkout.notFoundEyebrow}
               </p>
               <h1 className="mt-2 text-xl font-semibold text-white">
-                No existe ninguna orden activa con el ID{" "}
+                {t.checkout.notFoundTitlePrefix}{" "}
                 <span className="font-mono text-usdc">{orderId || "—"}</span>
               </h1>
               <p className="mt-2 text-sm text-slate-400">
-                Creá una orden real desde el Dashboard para generar su link de
-                cobro on-chain en Soneium Minato.
+                {t.checkout.notFoundSubtitle}
               </p>
               <Link
                 href="/dashboard"
                 className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-brand-dark"
               >
-                Ir al Dashboard
+                {t.checkout.goToDashboard}
               </Link>
             </div>
           ) : (
@@ -315,7 +305,7 @@ export default function PublicCheckoutPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated/70 px-6 py-4">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                    Orden de cobro PayMaker
+                    {t.checkout.orderHeaderEyebrow}
                   </p>
                   <p className="mt-0.5 font-mono text-base font-semibold text-white">
                     {order.id}
@@ -331,15 +321,15 @@ export default function PublicCheckoutPage() {
                 {/* Amount & Concept */}
                 <div className="rounded-2xl border border-white/[0.08] bg-surface-elevated/80 p-5">
                   <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Importe a pagar</span>
+                    <span>{t.checkout.amountToPay}</span>
                     <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
                       <Clock className="h-3 w-3" />
-                      Vigencia: {order.expirationLabel}
+                      {t.checkout.validityPrefix} {order.expirationLabel}
                     </span>
                   </div>
                   <div className="mt-2 flex items-baseline gap-2.5">
                     <span className="font-mono text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                      {formatUsdc(order.amountUsdc)}
+                      {formatUsdc(order.amountUsdc, locale)}
                     </span>
                     <span className="font-mono text-lg font-semibold text-usdc">
                       mUSDC
@@ -350,7 +340,8 @@ export default function PublicCheckoutPage() {
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 font-mono text-[11px] text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet className="h-3.5 w-3.5 text-slate-500" />
-                      Comercio: {truncateAddress(order.merchantWallet, 8, 6)}
+                      {t.checkout.merchantPrefix}{" "}
+                      {truncateAddress(order.merchantWallet, 8, 6)}
                     </span>
                     <button
                       type="button"
@@ -360,12 +351,12 @@ export default function PublicCheckoutPage() {
                       {copiedField === "wallet" ? (
                         <>
                           <Check className="h-3 w-3 text-brand" />
-                          Copiada
+                          {t.checkout.copiedWallet}
                         </>
                       ) : (
                         <>
                           <Copy className="h-3 w-3" />
-                          Copiar wallet
+                          {t.checkout.copyWallet}
                         </>
                       )}
                     </button>
@@ -377,25 +368,25 @@ export default function PublicCheckoutPage() {
                   <div className="mb-2.5 flex items-center justify-between text-[11px] text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-                      Reparto atómico sin custodia (PayMakerRouter)
+                      {t.checkout.splitTitle}
                     </span>
                     <span>99% / 1%</span>
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
                       <span className="text-slate-400">
-                        Wallet comercio (99%)
+                        {t.checkout.merchantWallet99}
                       </span>
                       <span className="font-medium text-brand">
-                        {formatUsdc(split.merchantAmount)} mUSDC
+                        {formatUsdc(split.merchantAmount, locale)} mUSDC
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">
-                        Comisión PayMaker (1%)
+                        {t.checkout.paymakerFee1}
                       </span>
                       <span className="text-slate-300">
-                        {formatUsdc(split.feeAmount)} mUSDC
+                        {formatUsdc(split.feeAmount, locale)} mUSDC
                       </span>
                     </div>
                   </div>
@@ -408,15 +399,15 @@ export default function PublicCheckoutPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-usdc">
                           <Wallet className="h-3.5 w-3.5" />
-                          Pago on-chain en mUSDC · Soneium Minato (1946)
+                          {t.checkout.onChainPanelTitle}
                         </span>
                         {wallet.isConnected && wallet.isCorrectNetwork && (
                           <span className="font-mono text-[11px] text-slate-300">
-                            Saldo:{" "}
+                            {t.checkout.balancePrefix}{" "}
                             <strong className="text-usdc">
                               {wallet.musdcBalance !== null
-                                ? `${formatUsdc(parseFloat(wallet.musdcBalance))} mUSDC`
-                                : "Consultando..."}
+                                ? `${formatUsdc(parseFloat(wallet.musdcBalance), locale)} mUSDC`
+                                : t.checkout.balanceQuerying}
                             </strong>
                           </span>
                         )}
@@ -432,12 +423,11 @@ export default function PublicCheckoutPage() {
                           >
                             <Wallet className="h-4 w-4" />
                             {wallet.isConnecting
-                              ? "Conectando MetaMask..."
-                              : "Conectar wallet (MetaMask)"}
+                              ? t.checkout.connectingMetaMask
+                              : t.checkout.connectMetaMask}
                           </button>
                           <p className="text-center text-[11px] text-slate-400">
-                            Conectá MetaMask en Soneium Minato (Chain ID 1946)
-                            para aprobar mUSDC y ejecutar{" "}
+                            {t.checkout.connectHintPrefix}{" "}
                             <code className="font-mono text-slate-300">
                               payOrder
                             </code>
@@ -449,8 +439,7 @@ export default function PublicCheckoutPage() {
                           <div className="flex items-center gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
                             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
                             <span>
-                              Red actual (Chain ID {wallet.chainId ?? "?"}) no
-                              es Soneium Minato (1946).
+                              {t.checkout.wrongNetworkWarning(wallet.chainId)}
                             </span>
                           </div>
                           <button
@@ -460,18 +449,18 @@ export default function PublicCheckoutPage() {
                             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
                           >
                             {wallet.isSwitchingNetwork
-                              ? "Cambiando red..."
-                              : "Cambiar a Soneium Minato (1946)"}
+                              ? t.checkout.switchingNetwork
+                              : t.checkout.switchToMinato}
                           </button>
                         </div>
                       ) : !wallet.musdcAddress || !routerAddress ? (
                         <p className="mt-4 rounded-lg border border-amber-400/25 bg-surface/80 px-3 py-2.5 font-mono text-[11px] text-amber-200">
-                          Faltan variables en{" "}
+                          {t.checkout.missingEnvPrefix}{" "}
                           <code className="text-white">.env.local</code>:{" "}
                           <code className="text-usdc">
                             NEXT_PUBLIC_MOCK_USDC_ADDRESS
                           </code>{" "}
-                          y{" "}
+                          {t.checkout.missingEnvAnd}{" "}
                           <code className="text-usdc">
                             NEXT_PUBLIC_PAYMAKER_ROUTER_ADDRESS
                           </code>
@@ -481,7 +470,8 @@ export default function PublicCheckoutPage() {
                         <div className="mt-4 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
                             <span>
-                              Router ({truncateAddress(routerAddress, 6, 4)}):
+                              {t.checkout.routerPrefix} (
+                              {truncateAddress(routerAddress, 6, 4)}):
                             </span>
                             <span
                               className={
@@ -491,8 +481,8 @@ export default function PublicCheckoutPage() {
                               }
                             >
                               {hasEnoughAllowance
-                                ? "Allowance aprobado ✓"
-                                : "Paso 1 pendiente (approve)"}
+                                ? t.checkout.allowanceApproved
+                                : t.checkout.allowancePending}
                             </span>
                           </div>
 
@@ -510,15 +500,15 @@ export default function PublicCheckoutPage() {
                               {isApproving ? (
                                 <>
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Aprobando mUSDC...
+                                  {t.checkout.step1Approving}
                                 </>
                               ) : hasEnoughAllowance ? (
                                 <>
                                   <Check className="h-3.5 w-3.5" />
-                                  1. mUSDC aprobado
+                                  {t.checkout.step1Approved}
                                 </>
                               ) : (
-                                "1. Aprobar mUSDC"
+                                t.checkout.step1Approve
                               )}
                             </button>
 
@@ -536,19 +526,21 @@ export default function PublicCheckoutPage() {
                               {isSendingOnChain ? (
                                 <>
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Ejecutando payOrder...
+                                  {t.checkout.step2Executing}
                                 </>
                               ) : (
-                                `2. Pagar ${formatUsdc(order.amountUsdc)} mUSDC`
+                                t.checkout.step2Pay(
+                                  formatUsdc(order.amountUsdc, locale)
+                                )
                               )}
                             </button>
                           </div>
 
                           {wallet.musdcBalanceRaw < requiredAmountRaw && (
                             <p className="text-[11px] text-amber-300">
-                              Saldo mUSDC insuficiente para cubrir{" "}
-                              {formatUsdc(order.amountUsdc)} mUSDC. Podés acuñar
-                              mUSDC en Minato desde el Dashboard.
+                              {t.checkout.insufficientBalance(
+                                formatUsdc(order.amountUsdc, locale)
+                              )}
                             </p>
                           )}
                         </div>
@@ -567,16 +559,15 @@ export default function PublicCheckoutPage() {
                 {order.status === "expired" && !alreadyPaidOnChain && (
                   <div className="mt-6 space-y-2 rounded-2xl border border-rose-400/25 bg-rose-400/[0.07] p-5 text-center">
                     <p className="text-sm font-medium text-rose-200">
-                      Esta orden de cobro expiró y ya no acepta pagos.
+                      {t.checkout.expiredTitle}
                     </p>
                     <p className="text-xs text-slate-400">
-                      Generá una nueva orden desde el Dashboard para cobrar en
-                      Soneium Minato.
+                      {t.checkout.expiredSubtitle}
                     </p>
                   </div>
                 )}
 
-                {/* STATE: PAID / LIQUIDADA -> ON-CHAIN RECEIPT */}
+                {/* STATE: PAID / SETTLED -> ON-CHAIN RECEIPT */}
                 {(order.status === "paid" || alreadyPaidOnChain) && (
                   <div className="mt-6 space-y-4">
                     <div className="rounded-2xl border border-brand/35 bg-brand/[0.08] p-5">
@@ -586,12 +577,10 @@ export default function PublicCheckoutPage() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <h2 className="text-base font-semibold text-white">
-                            Orden liquidada on-chain · Recibo verificable
+                            {t.checkout.settledTitle}
                           </h2>
                           <p className="mt-0.5 text-xs text-slate-300">
-                            Transacción confirmada en PayMakerRouter con reparto
-                            atómico 99% comercio / 1% comisión en Soneium
-                            Minato.
+                            {t.checkout.settledSubtitle}
                           </p>
                         </div>
                       </div>
@@ -599,7 +588,9 @@ export default function PublicCheckoutPage() {
                       <div className="mt-4 space-y-2.5 rounded-xl border border-white/10 bg-surface/80 p-4 font-mono text-xs">
                         {order.txHash && (
                           <div className="flex items-start justify-between gap-3">
-                            <span className="text-slate-500">Tx Hash</span>
+                            <span className="text-slate-500">
+                              {t.checkout.txHashLabel}
+                            </span>
                             <div className="flex items-center gap-2 text-right">
                               <a
                                 href={`${SONEIUM_MINATO_EXPLORER_URL}/tx/${order.txHash}`}
@@ -616,7 +607,7 @@ export default function PublicCheckoutPage() {
                                   copyText("txHash", order.txHash ?? "")
                                 }
                                 className="text-slate-400 transition hover:text-brand"
-                                aria-label="Copiar hash"
+                                aria-label={t.checkout.copyHashAria}
                               >
                                 {copiedField === "txHash" ? (
                                   <Check className="h-3.5 w-3.5 text-brand" />
@@ -630,24 +621,28 @@ export default function PublicCheckoutPage() {
 
                         {order.paidAt && (
                           <div className="flex justify-between gap-3">
-                            <span className="text-slate-500">Confirmación</span>
+                            <span className="text-slate-500">
+                              {t.checkout.confirmationLabel}
+                            </span>
                             <span className="text-slate-200">
-                              {formatDateTime(order.paidAt)}
+                              {formatDateTime(order.paidAt, locale)}
                             </span>
                           </div>
                         )}
 
                         <div className="flex justify-between gap-3">
-                          <span className="text-slate-500">Red</span>
+                          <span className="text-slate-500">
+                            {t.checkout.networkLabel}
+                          </span>
                           <span className="text-usdc">
-                            Soneium Minato Testnet (1946)
+                            {t.checkout.networkValue}
                           </span>
                         </div>
 
                         {order.payerWallet && (
                           <div className="flex justify-between gap-3">
                             <span className="text-slate-500">
-                              Wallet pagadora
+                              {t.checkout.payerWalletLabel}
                             </span>
                             <span className="text-slate-300">
                               {truncateAddress(order.payerWallet, 8, 6)}
@@ -659,7 +654,7 @@ export default function PublicCheckoutPage() {
                           <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
                             <span className="inline-flex items-center gap-1.5 text-slate-400">
                               <Webhook className="h-3.5 w-3.5 text-slate-400" />
-                              Webhook destino
+                              {t.checkout.webhookTargetLabel}
                             </span>
                             <span className="truncate text-[10px] text-slate-400">
                               {order.webhookUrl}
@@ -680,12 +675,12 @@ export default function PublicCheckoutPage() {
                         {copiedField === "receipt" ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-brand" />
-                            Recibo copiado
+                            {t.checkout.receiptCopied}
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5" />
-                            Copiar recibo
+                            {t.checkout.copyReceipt}
                           </>
                         )}
                       </button>
@@ -697,7 +692,7 @@ export default function PublicCheckoutPage() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 rounded-xl bg-usdc/15 px-4 py-2.5 text-xs font-semibold text-usdc transition hover:bg-usdc/25"
                         >
-                          Ver en Blockscout
+                          {t.checkout.viewOnBlockscout}
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}

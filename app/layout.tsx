@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { WalletProvider } from "@/components/WalletProvider";
+import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
 const inter = Inter({
@@ -34,7 +35,9 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen bg-surface font-sans text-slate-100">
-        <WalletProvider>{children}</WalletProvider>
+        <LanguageProvider>
+          <WalletProvider>{children}</WalletProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

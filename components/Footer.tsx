@@ -1,8 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 import { BrandLogo } from "./BrandLogo";
 
 export function Footer() {
+  const { t } = useLanguage();
+
   return (
     <footer className="border-t border-white/[0.07] bg-surface-elevated/60">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
@@ -10,15 +15,13 @@ export function Footer() {
           <div className="space-y-3">
             <BrandLogo />
             <p className="max-w-md text-xs leading-relaxed text-slate-400">
-              Órdenes de cobro automáticas en USDC sin custodia. Liquidación
-              directa 99% comercio / 1% protocolo sobre Soneium, recibos
-              verificables y webhooks en tiempo real.
+              {t.footer.description}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-xs text-slate-400">
             <Link href="/dashboard" className="transition hover:text-white">
-              Dashboard
+              {t.footer.dashboard}
             </Link>
             <a
               href="https://blockmaker.xyz"
@@ -26,7 +29,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-slate-300 transition hover:text-brand"
             >
-              Ecosistema BlockMaker
+              {t.footer.ecosystem}
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           </div>
@@ -38,7 +41,7 @@ export function Footer() {
             <span className="text-slate-400">pay.blockmaker.xyz</span>
           </span>
           <span>
-            Construido por{" "}
+            {t.footer.builtBy}{" "}
             <a
               href="https://blockmaker.xyz"
               target="_blank"
@@ -47,7 +50,7 @@ export function Footer() {
             >
               blockmaker.xyz
             </a>{" "}
-            · Soneium Minato Testnet (Chain ID 1946)
+            · {t.footer.networkTag}
           </span>
         </div>
       </div>
