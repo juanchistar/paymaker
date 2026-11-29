@@ -46,6 +46,18 @@ import {
 } from "@/lib/tokens";
 import { PayMakerOrder } from "@/lib/types";
 
+type CheckoutErrorKey =
+  | "errAlreadyPaid"
+  | "errOrderExpired"
+  | "errApprove"
+  | "errReverted"
+  | "errTxVerification"
+  | "errInvalidProof"
+  | "errDuplicateTx"
+  | "errPayOrder";
+
+type TxErrorState = { key: CheckoutErrorKey } | { raw: string } | null;
+
 export default function PublicCheckoutPage() {
   const params = useParams<{ orderId: string }>();
   const orderId = params?.orderId ?? "";
@@ -58,8 +70,14 @@ export default function PublicCheckoutPage() {
   const [isApproving, setIsApproving] = useState(false);
   const [isSendingOnChain, setIsSendingOnChain] = useState(false);
   const [allowanceRaw, setAllowanceRaw] = useState<bigint>(BigInt(0));
-  const [txError, setTxError] = useState<string | null>(null);
+  const [txError, setTxError] = useState<TxErrorState>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const resolvedTxError = txError
+    ? "key" in txError
+      ? t.checkout[txError.key]
+      : txError.raw
+    : null;
 
   useEffect(() => {
     let active = true;
@@ -167,11 +185,11 @@ export default function PublicCheckoutPage() {
     setOrder(latestOrder);
 
     if (latestOrder.status === "paid") {
-      setTxError(t.checkout.errAlreadyPaid);
+      setTxError({ key: "errAlreadyPaid" });
       return null;
     }
     if (isOrderExpired(latestOrder)) {
-      setTxError(t.checkout.errOrderExpired);
+      setTxError({ key: "errOrderExpired" });
       return null;
     }
 
@@ -186,7 +204,7 @@ export default function PublicCheckoutPage() {
         });
         setOrder(updatedOrder);
       }
-      setTxError(t.checkout.errAlreadyPaid);
+      setTxError({ key: "errAlreadyPaid" });
       return null;
     }
 
@@ -218,7 +236,9 @@ export default function PublicCheckoutPage() {
       await tx.wait();
       await refreshAllowance();
     } catch (err) {
-      setTxError(err instanceof Error ? err.message : t.checkout.errApprove);
+      setTxError(
+        err instanceof Error ? { raw: err.message } : { key: "errApprove" }
+      );
     } finally {
       setIsApproving(false);
     }
@@ -260,11 +280,13 @@ export default function PublicCheckoutPage() {
       );
       const receipt = await tx.wait();
       if (!receipt || receipt.status !== 1) {
-        throw new Error(t.checkout.errReverted);
+        setTxError({ key: "errReverted" });
+        return;
       }
       const confirmedHash = (receipt.hash ?? tx.hash) as string;
       if (!/^0x[0-9a-fA-F]{64}$/.test(confirmedHash)) {
-        throw new Error(t.checkout.errInvalidProof);
+        setTxError({ key: "errInvalidProof" });
+        return;
       }
 
       // Verificar recibo en Soneium Minato RPC (status === 1 y destino PayMakerRouter)
@@ -273,7 +295,8 @@ export default function PublicCheckoutPage() {
         routerAddress
       );
       if (!rpcCheck.valid) {
-        throw new Error(t.checkout.errTxVerification);
+        setTxError({ key: "errTxVerification" });
+        return;
       }
 
       // Actualizar a 'paid' solo si el estado previo sigue siendo 'pending' y txHash no está usado
@@ -283,16 +306,16 @@ export default function PublicCheckoutPage() {
       });
 
       if (result.conflictReason === "INVALID_PAYMENT_PROOF") {
-        setTxError(t.checkout.errInvalidProof);
+        setTxError({ key: "errInvalidProof" });
         return;
       }
       if (result.conflictReason === "TX_ALREADY_USED") {
-        setTxError(t.checkout.errDuplicateTx);
+        setTxError({ key: "errDuplicateTx" });
         return;
       }
       if (result.conflictReason === "ORDER_NOT_PENDING") {
         setOrder(result.updatedOrder);
-        setTxError(t.checkout.errAlreadyPaid);
+        setTxError({ key: "errAlreadyPaid" });
         return;
       }
 
@@ -312,7 +335,9 @@ export default function PublicCheckoutPage() {
       await wallet.refreshBalance();
       await refreshAllowance();
     } catch (err) {
-      setTxError(err instanceof Error ? err.message : t.checkout.errPayOrder);
+      setTxError(
+        err instanceof Error ? { raw: err.message } : { key: "errPayOrder" }
+      );
     } finally {
       setIsSendingOnChain(false);
     }
@@ -634,9 +659,9 @@ export default function PublicCheckoutPage() {
                         </div>
                       )}
 
-                      {(txError || wallet.error) && (
+                      {(resolvedTxError || wallet.error) && (
                         <p className="mt-3 rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-300">
-                          {txError ?? wallet.error}
+                          {resolvedTxError ?? wallet.error}
                         </p>
                       )}
                     </div>
