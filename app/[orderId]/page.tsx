@@ -57,7 +57,6 @@ export default function PublicCheckoutPage() {
   const [isApproving, setIsApproving] = useState(false);
   const [isSendingOnChain, setIsSendingOnChain] = useState(false);
   const [allowanceRaw, setAllowanceRaw] = useState<bigint>(BigInt(0));
-  const [alreadyPaidOnChain, setAlreadyPaidOnChain] = useState(false);
   const [txError, setTxError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -96,7 +95,7 @@ export default function PublicCheckoutPage() {
     requiredAmountRaw > BigInt(0) && allowanceRaw >= requiredAmountRaw;
 
   const isExpired = order ? isOrderExpired(order) : false;
-  const isSettled = Boolean(order && (order.status === "paid" || alreadyPaidOnChain));
+  const isSettled = Boolean(order && order.status === "paid");
   const isPaymentLocked =
     !order ||
     isApproving ||
@@ -110,24 +109,9 @@ export default function PublicCheckoutPage() {
       ? ("expired" as const)
       : ("pending" as const);
 
-  const refreshOnChainState = useCallback(async () => {
-    // 1. Verify real order state against Soneium Minato RPC (even before MetaMask connects)
-    if (order?.id && routerAddress) {
-      const verification = await verifyOrderOnChain(order.id);
-      setAlreadyPaidOnChain(verification.isPaid);
-      if (verification.isPaid && order.status !== "paid") {
-        const { updatedOrder } = await markOrderAsPaidRecord(order, {
-          txHash: verification.txHash ?? order.txHash ?? "",
-          payerWallet: verification.payerWallet ?? order.payerWallet ?? "",
-          paidAt: verification.paidAt,
-        });
-        setOrder(updatedOrder);
-      }
-    } else {
-      setAlreadyPaidOnChain(false);
-    }
-
-    // 2. Check mUSDC allowance when MetaMask is connected on Minato (1946)
+  const refreshAllowance = useCallback(async () => {
+    // Solo lectura de allowance en mUSDC cuando MetaMask está conectada en Minato (1946).
+    // Nunca ejecuta approve, payOrder ni muta el estado de la orden al montar.
     if (
       typeof window === "undefined" ||
       !window.ethereum ||
@@ -152,7 +136,6 @@ export default function PublicCheckoutPage() {
       setAllowanceRaw(BigInt(0));
     }
   }, [
-    order,
     wallet.address,
     wallet.isCorrectNetwork,
     wallet.musdcAddress,
@@ -160,8 +143,8 @@ export default function PublicCheckoutPage() {
   ]);
 
   useEffect(() => {
-    refreshOnChainState();
-  }, [refreshOnChainState]);
+    refreshAllowance();
+  }, [refreshAllowance]);
 
   async function copyText(key: string, value: string) {
     try {
@@ -194,7 +177,6 @@ export default function PublicCheckoutPage() {
     // 2. Verificar en PayMakerRouter on-chain que no haya sido cobrada ya
     const chainCheck = await verifyOrderOnChain(latestOrder.id);
     if (chainCheck.isPaid) {
-      setAlreadyPaidOnChain(true);
       const { updatedOrder } = await markOrderAsPaidRecord(latestOrder, {
         txHash: chainCheck.txHash ?? latestOrder.txHash ?? "",
         payerWallet: chainCheck.payerWallet ?? latestOrder.payerWallet ?? "",
@@ -231,7 +213,7 @@ export default function PublicCheckoutPage() {
       const token = new Contract(wallet.musdcAddress, MOCK_USDC_ABI, signer);
       const tx = await token.approve(routerAddress, requiredAmountRaw);
       await tx.wait();
-      await refreshOnChainState();
+      await refreshAllowance();
     } catch (err) {
       setTxError(err instanceof Error ? err.message : t.checkout.errApprove);
     } finally {
@@ -314,7 +296,7 @@ export default function PublicCheckoutPage() {
         });
       }
       await wallet.refreshBalance();
-      await refreshOnChainState();
+      await refreshAllowance();
     } catch (err) {
       setTxError(err instanceof Error ? err.message : t.checkout.errPayOrder);
     } finally {

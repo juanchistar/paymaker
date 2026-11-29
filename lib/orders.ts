@@ -67,13 +67,14 @@ export function isOrderExpired(
 }
 
 export function generateNextOrderId(existingOrders: PayMakerOrder[]): string {
-  let maxNum = 1000;
-  for (const order of existingOrders) {
-    const match = /^ord_(\d+)$/.exec(order.id);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > maxNum) maxNum = n;
+  const existingIds = new Set(existingOrders.map((o) => o.id));
+  for (let i = 0; i < 10; i++) {
+    const tsPart = Date.now().toString(36).slice(-5);
+    const randPart = Math.random().toString(36).slice(2, 6);
+    const candidate = `ord_${tsPart}${randPart}`;
+    if (!existingIds.has(candidate)) {
+      return candidate;
     }
   }
-  return `ord_${maxNum + 1}`;
+  return `ord_${Date.now().toString(36)}`;
 }

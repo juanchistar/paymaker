@@ -107,13 +107,12 @@ export default function DashboardPage() {
       if (!active) return;
       setOrders(loaded);
       setHydrated(true);
-      await syncWithSoneiumMinato(loaded);
     };
     bootstrap();
     return () => {
       active = false;
     };
-  }, [syncWithSoneiumMinato]);
+  }, []);
 
   useEffect(() => {
     if (wallet.address && !merchantWallet) {
