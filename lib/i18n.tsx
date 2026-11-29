@@ -103,6 +103,7 @@ export interface Translations {
     subtitle: string;
     syncButton: string;
     syncingButton: string;
+    newOrderButton: string;
     walletConnected: string;
     walletWrongNetwork: (chainId: number | null) => string;
     walletDisconnected: string;
@@ -389,6 +390,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Generá links de pago verificables y cobrá on-chain vía PayMakerRouter (99% comercio / 1% comisión).",
       syncButton: "Sincronizar on-chain",
       syncingButton: "Verificando RPC...",
+      newOrderButton: "Nueva orden",
       walletConnected: "Conectada",
       walletWrongNetwork: (chainId) =>
         `Red incorrecta (Chain ID ${chainId ?? "?"})`,
@@ -689,6 +691,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Generate verifiable payment links and settle on-chain via PayMakerRouter (99% merchant / 1% fee).",
       syncButton: "Sync on-chain",
       syncingButton: "Checking RPC...",
+      newOrderButton: "New order",
       walletConnected: "Connected",
       walletWrongNetwork: (chainId) =>
         `Wrong network (Chain ID ${chainId ?? "?"})`,

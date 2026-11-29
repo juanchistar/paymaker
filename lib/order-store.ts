@@ -288,28 +288,82 @@ export async function fetchOrderById(
 }
 
 /**
- * Crea una orden en public.paymaker_orders (Supabase) y la cachea en localStorage.
+ * Crea una orden en public.paymaker_orders (Supabase) con ID correlativo (ord_1001, ord_1002, ...)
+ * calculando el máximo entre Supabase y localStorage (con reintento seguro ante colisión)
+ * y la cachea en localStorage.
  */
 export async function createOrderRecord(
   currentOrders: PayMakerOrder[],
   input: CreateOrderInput
 ): Promise<{ order: PayMakerOrder; nextOrders: PayMakerOrder[] }> {
-  const { order, nextOrders } = createOrder(currentOrders, input);
+  const localOrders = loadOrders();
+  let combinedOrders: PayMakerOrder[] = [...currentOrders, ...localOrders];
+
+  if (supabase) {
+    try {
+      const { data: remoteIds, error: idsError } = await supabase
+        .from(TABLE_NAME)
+        .select("id");
+
+      if (idsError) {
+        logSupabaseError(idsError);
+      } else if (Array.isArray(remoteIds)) {
+        const remoteAsOrders = remoteIds.map(
+          (r) => ({ id: String((r as { id: string }).id) }) as PayMakerOrder
+        );
+        combinedOrders = [...combinedOrders, ...remoteAsOrders];
+      }
+    } catch (err) {
+      console.error("[Supabase:createOrderRecord:listIds]", err);
+    }
+  }
+
+  let { order, nextOrders } = createOrder(combinedOrders, input);
+  // Deduplicate nextOrders by id keeping newest first
+  const seen = new Set<string>();
+  nextOrders = nextOrders.filter((o) => {
+    if (seen.has(o.id)) return false;
+    seen.add(o.id);
+    return true;
+  });
+  saveOrders(nextOrders);
+
   if (!supabase) {
     return { order, nextOrders };
   }
 
-  try {
-    const { error } = await supabase
-      .from(TABLE_NAME)
-      .upsert(orderToUpsertPayload(order), { onConflict: "id" });
+  // Intentar insert correlativo con fallback seguro si otro cliente tomó el mismo ID
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { error } = await supabase
+        .from(TABLE_NAME)
+        .insert(orderToUpsertPayload(order));
 
-    if (error) {
+      if (!error) {
+        return { order, nextOrders };
+      }
+
+      if (error.code === "23505") {
+        // Colisión de ID: incrementar al siguiente correlativo y reintentar
+        const bumpList = [{ ...order }, ...combinedOrders];
+        const nextId = generateNextOrderId(bumpList);
+        const bumpedOrder: PayMakerOrder = { ...order, id: nextId };
+        nextOrders = [
+          bumpedOrder,
+          ...nextOrders.filter((o) => o.id !== order.id),
+        ];
+        order = bumpedOrder;
+        combinedOrders = [bumpedOrder, ...combinedOrders];
+        saveOrders(nextOrders);
+        continue;
+      }
+
       logSupabaseError(error);
       return { order, nextOrders };
+    } catch (err) {
+      console.error("[Supabase:createOrderRecord]", err);
+      return { order, nextOrders };
     }
-  } catch (err) {
-    console.error("[Supabase:createOrderRecord]", err);
   }
 
   return { order, nextOrders };

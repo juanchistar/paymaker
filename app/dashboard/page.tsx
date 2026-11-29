@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { isAddress } from "ethers";
 import {
@@ -54,6 +54,15 @@ export default function DashboardPage() {
   const [isSyncingChain, setIsSyncingChain] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const routerAddress = useMemo(() => getRouterAddress(), []);
+  const conceptInputRef = useRef<HTMLInputElement | null>(null);
+
+  function focusCreateOrderForm() {
+    const panel = document.getElementById("create-order-panel");
+    panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      conceptInputRef.current?.focus();
+    }, 180);
+  }
 
   // Form state
   const [amountInput, setAmountInput] = useState("25");
@@ -228,21 +237,31 @@ export default function DashboardPage() {
                 {t.dashboard.subtitle}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => syncWithSoneiumMinato()}
-              disabled={isSyncingChain}
-              className="inline-flex items-center gap-1.5 self-start rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-usdc/40 hover:text-white disabled:opacity-60 sm:self-auto"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 text-usdc ${
-                  isSyncingChain ? "animate-spin" : ""
-                }`}
-              />
-              {isSyncingChain
-                ? t.dashboard.syncingButton
-                : t.dashboard.syncButton}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={focusCreateOrderForm}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-[0_0_20px_rgba(0,229,160,0.2)] transition hover:bg-brand-dark"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t.dashboard.newOrderButton}
+              </button>
+              <button
+                type="button"
+                onClick={() => syncWithSoneiumMinato()}
+                disabled={isSyncingChain}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-usdc/40 hover:text-white disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-usdc ${
+                    isSyncingChain ? "animate-spin" : ""
+                  }`}
+                />
+                {isSyncingChain
+                  ? t.dashboard.syncingButton
+                  : t.dashboard.syncButton}
+              </button>
+            </div>
           </div>
 
           {/* Wallet & mUSDC Status Bar */}
@@ -412,7 +431,10 @@ export default function DashboardPage() {
           {/* Main Grid: Form + Orders List */}
           <div className="mt-8 grid items-start gap-8 lg:grid-cols-12">
             {/* Create Order Form */}
-            <section className="rounded-2xl border border-white/10 bg-surface-card/90 p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5">
+            <section
+              id="create-order-panel"
+              className="scroll-mt-24 rounded-2xl border border-white/10 bg-surface-card/90 p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
+            >
               <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                 <div>
                   <h2 className="text-base font-semibold text-white">
@@ -493,6 +515,7 @@ export default function DashboardPage() {
                     {t.dashboard.fieldConcept}
                   </label>
                   <input
+                    ref={conceptInputRef}
                     id="concept"
                     type="text"
                     required
