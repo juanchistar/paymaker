@@ -35,13 +35,14 @@ interface SupabaseLikeError {
   code?: string;
 }
 
-function logSupabaseError(context: string, error: SupabaseLikeError): void {
-  console.error(`[Supabase:${context}]`, {
-    message: error.message ?? "Unknown Supabase error",
-    details: error.details ?? null,
-    hint: error.hint ?? null,
-    code: error.code ?? null,
-  });
+function logSupabaseError(error: SupabaseLikeError): void {
+  console.error(
+    "[Supabase paymaker_orders]",
+    error.code ?? null,
+    error.message ?? "Unknown Supabase error",
+    error.details ?? null,
+    error.hint ?? null
+  );
 }
 
 function normalizeStatus(raw: string): OrderStatus {
@@ -72,7 +73,6 @@ function deriveExpirationLabel(createdAt: string, expiresAt: string): string {
 
 function orderToUpsertPayload(order: PayMakerOrder) {
   const split = calculateSplit(order.amountUsdc);
-  const isPaid = order.status === "paid";
   return {
     id: order.id.trim(),
     concept: order.concept.trim(),
@@ -83,13 +83,9 @@ function orderToUpsertPayload(order: PayMakerOrder) {
     status: order.status,
     tx_hash: order.txHash?.trim() || null,
     payer_wallet: order.payerWallet?.trim() || null,
-    merchant_amount: split.merchantAmount,
-    fee_amount: split.feeAmount,
-    chain_id: SONEIUM_MINATO_CHAIN_ID,
-    created_at: toIsoStringOrNow(order.createdAt),
-    updated_at: isPaid
-      ? toIsoStringOrNow(order.paidAt)
-      : toIsoStringOrNow(order.createdAt),
+    merchant_amount: Number(split.merchantAmount),
+    fee_amount: Number(split.feeAmount),
+    chain_id: Number(SONEIUM_MINATO_CHAIN_ID),
   };
 }
 
@@ -222,7 +218,7 @@ export async function fetchOrders(): Promise<PayMakerOrder[]> {
       .order("created_at", { ascending: false });
 
     if (error) {
-      logSupabaseError("fetchOrders", error);
+      logSupabaseError(error);
       return cached;
     }
 
@@ -261,7 +257,7 @@ export async function fetchOrderById(
       .maybeSingle();
 
     if (error) {
-      logSupabaseError("fetchOrderById", error);
+      logSupabaseError(error);
       return cached;
     }
 
@@ -271,7 +267,7 @@ export async function fetchOrderById(
           .from(TABLE_NAME)
           .upsert(orderToUpsertPayload(cached), { onConflict: "id" });
         if (upsertErr) {
-          logSupabaseError("fetchOrderById:upsertCached", upsertErr);
+          logSupabaseError(upsertErr);
         }
       }
       return cached;
@@ -308,7 +304,7 @@ export async function createOrderRecord(
       .upsert(orderToUpsertPayload(order), { onConflict: "id" });
 
     if (error) {
-      logSupabaseError("createOrderRecord", error);
+      logSupabaseError(error);
       return { order, nextOrders };
     }
   } catch (err) {
@@ -346,7 +342,7 @@ export async function isTxHashUsedElsewhere(
       .limit(1);
 
     if (error) {
-      logSupabaseError("isTxHashUsedElsewhere", error);
+      logSupabaseError(error);
       return false;
     }
     return Array.isArray(data) && data.length > 0;
@@ -407,7 +403,7 @@ export async function markOrderAsPaidRecord(
         .select("id");
 
       if (error) {
-        logSupabaseError("markOrderAsPaidRecord:update", error);
+        logSupabaseError(error);
       } else if (Array.isArray(data) && data.length > 0) {
         updatedInDb = true;
       } else if (Array.isArray(data) && data.length === 0) {
@@ -419,7 +415,7 @@ export async function markOrderAsPaidRecord(
           .maybeSingle();
 
         if (checkErr) {
-          logSupabaseError("markOrderAsPaidRecord:check", checkErr);
+          logSupabaseError(checkErr);
         } else if (existingRow) {
           return {
             updatedOrder: rowToOrder(existingRow as SupabaseOrderRow),
@@ -441,7 +437,7 @@ export async function markOrderAsPaidRecord(
             .upsert(orderToUpsertPayload(paidOrder), { onConflict: "id" });
 
           if (upsertErr) {
-            logSupabaseError("markOrderAsPaidRecord:upsert", upsertErr);
+            logSupabaseError(upsertErr);
           } else {
             updatedInDb = true;
           }

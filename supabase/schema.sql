@@ -25,3 +25,28 @@ create index if not exists idx_paymaker_orders_created_at
 
 create index if not exists idx_paymaker_orders_status
   on public.paymaker_orders (status);
+
+-- Permisos necesarios para operar desde el frontend con la publishable/anon key
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.paymaker_orders to anon, authenticated;
+
+alter table public.paymaker_orders enable row level security;
+
+drop policy if exists "paymaker_orders_select_all" on public.paymaker_orders;
+create policy "paymaker_orders_select_all"
+  on public.paymaker_orders for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "paymaker_orders_insert_all" on public.paymaker_orders;
+create policy "paymaker_orders_insert_all"
+  on public.paymaker_orders for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "paymaker_orders_update_pending" on public.paymaker_orders;
+create policy "paymaker_orders_update_pending"
+  on public.paymaker_orders for update
+  to anon, authenticated
+  using (status = 'pending')
+  with check (status in ('paid', 'expired'));

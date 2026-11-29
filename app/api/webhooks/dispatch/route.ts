@@ -147,12 +147,13 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
 
   if (error) {
-    console.error("[Supabase:webhooks/dispatch]", {
-      message: error.message,
-      details: error.details,
-      hint: error.hint,
-      code: error.code,
-    });
+    console.error(
+      "[Supabase paymaker_orders]",
+      error.code,
+      error.message,
+      error.details,
+      error.hint
+    );
     return NextResponse.json(
       { ok: false, error: "Error querying order." },
       { status: 500 }
