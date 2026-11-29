@@ -1,0 +1,10 @@
+-- ============================================================================
+-- PayMaker (pay.blockmaker.xyz) — Esquema de base de datos Supabase
+-- ============================================================================
+-- TODO (Etapa de integración DB + verificación on-chain):
+-- - Crear tabla `orders` (id, merchant_wallet, amount_usdc, concept, webhook_url,
+--   status, expires_at, tx_hash, payer_wallet, paid_at, created_at).
+-- - Crear tabla `webhook_deliveries` para trazabilidad y reintentos de webhooks.
+-- - Configurar políticas RLS y claves de servicio para el verificador on-chain
+--   en Soneium Minato.
+-- ============================================================================
