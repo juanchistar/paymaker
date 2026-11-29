@@ -20,6 +20,10 @@ export const metadata: Metadata = {
   description:
     "Creá órdenes de cobro en USDC sin custodia sobre Soneium. Reparto automático 99% comercio / 1% comisión, recibos digitales y webhooks en tiempo real. Parte del ecosistema BlockMaker.",
   metadataBase: new URL("https://pay.blockmaker.xyz"),
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
 };
 
 export default function RootLayout({
