@@ -19,7 +19,7 @@ export function BrandLogo({ href = "/", className = "" }: BrandLogoProps) {
         width={210}
         height={46}
         priority
-        className="logo-neon-full h-10 w-auto shrink-0 select-none md:h-11"
+        className="logo-neon-full h-7 w-auto shrink-0 select-none sm:h-9 md:h-11"
       />
     </Link>
   );

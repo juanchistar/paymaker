@@ -32,6 +32,7 @@ export interface Translations {
   };
   wallet: {
     connect: string;
+    connectShort: string;
     connecting: string;
     switchToMinato: string;
     switchShort: string;
@@ -280,6 +281,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     wallet: {
       connect: "Conectar wallet",
+      connectShort: "Conectar",
       connecting: "Conectando...",
       switchToMinato: "Cambiar a Minato",
       switchShort: "Minato",
@@ -596,6 +598,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     wallet: {
       connect: "Connect wallet",
+      connectShort: "Connect",
       connecting: "Connecting...",
       switchToMinato: "Switch to Minato",
       switchShort: "Minato",

@@ -362,7 +362,7 @@ export default function PublicCheckoutPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-surface text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip bg-surface text-slate-100">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 bg-tech-grid opacity-55"

@@ -218,7 +218,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-surface text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip bg-surface text-slate-100">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 bg-tech-grid opacity-50"
@@ -437,7 +437,7 @@ export default function DashboardPage() {
             {/* Create Order Form */}
             <section
               id="create-order-panel"
-              className="scroll-mt-24 rounded-2xl border border-white/10 bg-surface-card/90 p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
+              className="min-w-0 scroll-mt-24 rounded-2xl border border-white/10 bg-surface-card/90 p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                 <div>
@@ -677,7 +677,7 @@ export default function DashboardPage() {
             </section>
 
             {/* Orders List */}
-            <section className="space-y-4 lg:col-span-7">
+            <section className="min-w-0 space-y-4 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-semibold text-white">
                   {t.dashboard.ordersHeading}{" "}

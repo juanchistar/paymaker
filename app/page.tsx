@@ -30,7 +30,7 @@ export default function LandingPage() {
   useDocumentTitle(t.meta.landingTitle);
 
   return (
-    <div className="relative min-h-screen bg-surface text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip bg-surface text-slate-100">
       {/* Subtle background grid & top glow */}
       <div
         aria-hidden="true"
@@ -48,7 +48,7 @@ export default function LandingPage() {
           {/* HERO */}
           <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 md:pb-28 md:pt-24">
             <div className="grid items-center gap-12 lg:grid-cols-12">
-              <div className="space-y-7 lg:col-span-7">
+              <div className="min-w-0 space-y-7 lg:col-span-7">
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-brand/25 bg-brand/[0.08] px-3.5 py-1.5 font-mono text-[11px] text-brand">
                   <span className="h-1.5 w-1.5 rounded-full bg-brand" />
                   <span>{t.landing.heroBadgeNonCustodial}</span>
@@ -119,7 +119,7 @@ export default function LandingPage() {
               </div>
 
               {/* Right visual card: Illustrative example */}
-              <div className="lg:col-span-5">
+              <div className="min-w-0 lg:col-span-5">
                 <div className="relative rounded-2xl border border-white/10 bg-surface-card/90 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6">
                   <div className="flex items-center justify-between border-b border-white/[0.07] pb-4">
                     <div>
@@ -304,7 +304,7 @@ export default function LandingPage() {
           <section className="border-t border-white/[0.07] bg-surface-elevated/40 py-20">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="grid items-center gap-8 rounded-3xl border border-white/10 bg-gradient-to-br from-surface-card via-surface-elevated to-surface-card p-8 lg:grid-cols-12 lg:p-10">
-                <div className="space-y-4 lg:col-span-7">
+                <div className="min-w-0 space-y-4 lg:col-span-7">
                   <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-slate-300">
                     <Layers className="h-3.5 w-3.5 text-brand" />
                     {t.landing.readyBadge}
@@ -338,7 +338,7 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5">
+                <div className="min-w-0 lg:col-span-5">
                   <div className="rounded-2xl border border-white/10 bg-[#070A11] p-4 font-mono text-xs text-slate-300">
                     <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2 text-[11px] text-slate-500">
                       <span className="inline-flex items-center gap-1.5">

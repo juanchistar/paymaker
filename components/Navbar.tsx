@@ -23,8 +23,8 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-surface/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <BrandLogo className="shrink-0" />
+      <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
+        <BrandLogo className="min-w-0 shrink-0" />
 
         {variant === "landing" && (
           <nav className="hidden items-center gap-5 text-sm text-slate-400 md:flex lg:gap-7">
@@ -75,19 +75,19 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
           </div>
         )}
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2.5">
           {/* Language switcher ES / EN */}
           <div
             role="group"
             aria-label="Language selector"
-            className="inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.03] p-0.5 font-mono text-[11px]"
+            className="inline-flex shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.03] p-0.5 font-mono text-[10px] sm:text-[11px]"
           >
             <Globe className="mx-1.5 hidden h-3 w-3 text-slate-500 sm:block" />
             <button
               type="button"
               onClick={() => setLocale("es")}
               aria-pressed={locale === "es"}
-              className={`rounded-md px-2 py-1 transition ${
+              className={`rounded-md px-1.5 py-0.5 transition sm:px-2 sm:py-1 ${
                 locale === "es"
                   ? "bg-brand/20 font-semibold text-brand"
                   : "text-slate-400 hover:text-white"
@@ -99,7 +99,7 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               type="button"
               onClick={() => setLocale("en")}
               aria-pressed={locale === "en"}
-              className={`rounded-md px-2 py-1 transition ${
+              className={`rounded-md px-1.5 py-0.5 transition sm:px-2 sm:py-1 ${
                 locale === "en"
                   ? "bg-brand/20 font-semibold text-brand"
                   : "text-slate-400 hover:text-white"
@@ -114,7 +114,7 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
           {variant === "landing" ? (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-[0_0_24px_rgba(0,229,160,0.22)] transition hover:bg-brand-dark"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-semibold text-slate-950 shadow-[0_0_24px_rgba(0,229,160,0.22)] transition hover:bg-brand-dark sm:gap-2 sm:px-3.5 sm:py-2 sm:text-xs"
             >
               <LayoutDashboard className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t.nav.goToDashboard}</span>
@@ -123,14 +123,14 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
           ) : variant === "dashboard" ? (
             <Link
               href="/"
-              className="hidden rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white sm:inline-flex"
+              className="hidden shrink-0 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:text-white sm:inline-flex"
             >
               {t.nav.landing}
             </Link>
           ) : (
             <Link
               href="/dashboard"
-              className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/[0.06] sm:inline-flex"
             >
               <LayoutDashboard className="h-3.5 w-3.5 text-brand" />
               {t.nav.panel}
