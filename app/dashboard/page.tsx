@@ -29,6 +29,7 @@ import {
   formatDateTime,
   formatUsdc,
   getOrderExpirationKey,
+  isValidHttpsUrl,
   truncateAddress,
 } from "@/lib/orders";
 import {
@@ -73,7 +74,11 @@ export default function DashboardPage() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [expiration, setExpiration] = useState<ExpirationOption>("24h");
   const [formErrorKey, setFormErrorKey] = useState<
-    "errInvalidAmount" | "errMissingConcept" | "errInvalidWallet" | null
+    | "errInvalidAmount"
+    | "errMissingConcept"
+    | "errInvalidWallet"
+    | "errInvalidWebhookUrl"
+    | null
   >(null);
 
   // UI feedback state
@@ -194,6 +199,10 @@ export default function DashboardPage() {
     }
     if (!isAddress(merchantWallet.trim())) {
       setFormErrorKey("errInvalidWallet");
+      return;
+    }
+    if (webhookUrl.trim() && !isValidHttpsUrl(webhookUrl)) {
+      setFormErrorKey("errInvalidWebhookUrl");
       return;
     }
 

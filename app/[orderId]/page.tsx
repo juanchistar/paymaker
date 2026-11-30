@@ -35,7 +35,9 @@ import {
 } from "@/lib/orders";
 import {
   fetchOrderById,
+  loadOrders,
   markOrderAsPaidRecord,
+  saveOrders,
 } from "@/lib/order-store";
 import {
   MOCK_USDC_ABI,
@@ -320,18 +322,57 @@ export default function PublicCheckoutPage() {
         return;
       }
 
-      setOrder(result.updatedOrder);
+      setOrder(
+        result.updatedOrder.webhookUrl
+          ? { ...result.updatedOrder, webhookStatus: "pending" }
+          : result.updatedOrder
+      );
       if (result.updatedOrder.webhookUrl) {
+        const orderIdToNotify = result.updatedOrder.id;
         void fetch("/api/webhooks/dispatch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            orderId: result.updatedOrder.id,
+            orderId: orderIdToNotify,
             txHash: confirmedHash,
           }),
-        }).catch(() => {
-          // Non-blocking: order remains settled even if external webhook fails
-        });
+        })
+          .then(async (res) => {
+            const payload = (await res.json().catch(() => null)) as {
+              ok?: boolean;
+              status?: number;
+            } | null;
+            const nextStatus = payload?.ok ? "delivered" : "failed";
+            const httpStatus = payload?.status;
+            setOrder((prev) =>
+              prev && prev.id === orderIdToNotify
+                ? {
+                    ...prev,
+                    webhookStatus: nextStatus,
+                    webhookHttpStatus: httpStatus,
+                  }
+                : prev
+            );
+            const cached = loadOrders();
+            saveOrders(
+              cached.map((o) =>
+                o.id === orderIdToNotify
+                  ? {
+                      ...o,
+                      webhookStatus: nextStatus,
+                      webhookHttpStatus: httpStatus,
+                    }
+                  : o
+              )
+            );
+          })
+          .catch(() => {
+            setOrder((prev) =>
+              prev && prev.id === orderIdToNotify
+                ? { ...prev, webhookStatus: "failed" }
+                : prev
+            );
+          });
       }
       await wallet.refreshBalance();
       await refreshAllowance();
@@ -799,14 +840,36 @@ export default function PublicCheckoutPage() {
                         </div>
 
                         {order.webhookUrl && (
-                          <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
                             <span className="inline-flex items-center gap-1.5 text-slate-400">
                               <Webhook className="h-3.5 w-3.5 text-slate-400" />
                               {t.checkout.webhookTargetLabel}
                             </span>
-                            <span className="truncate text-[10px] text-slate-400">
-                              {order.webhookUrl}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                title={order.webhookUrl}
+                                className="max-w-[160px] truncate text-[10px] text-slate-500"
+                              >
+                                {order.webhookUrl}
+                              </span>
+                              {order.webhookStatus === "delivered" && (
+                                <span className="rounded bg-brand/15 px-2 py-0.5 text-[10px] text-brand">
+                                  {t.checkout.webhookDelivered(
+                                    order.webhookHttpStatus
+                                  )}
+                                </span>
+                              )}
+                              {order.webhookStatus === "failed" && (
+                                <span className="rounded bg-amber-400/15 px-2 py-0.5 text-[10px] text-amber-300">
+                                  {t.checkout.webhookFailed}
+                                </span>
+                              )}
+                              {order.webhookStatus === "pending" && (
+                                <span className="rounded bg-usdc/15 px-2 py-0.5 text-[10px] text-usdc">
+                                  {t.checkout.webhookSending}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>

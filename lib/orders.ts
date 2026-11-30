@@ -72,6 +72,17 @@ export function getOrderExpirationKey(
   return closest.value;
 }
 
+export function isValidHttpsUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isOrderExpired(
   order: Pick<PayMakerOrder, "status" | "expiresAt">,
   nowMs = Date.now()

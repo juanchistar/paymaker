@@ -150,6 +150,7 @@ export interface Translations {
     errInvalidAmount: string;
     errMissingConcept: string;
     errInvalidWallet: string;
+    errInvalidWebhookUrl: string;
     createdTitle: string;
     closeNotice: string;
     copyLink: string;
@@ -232,6 +233,9 @@ export interface Translations {
     networkValue: string;
     payerWalletLabel: string;
     webhookTargetLabel: string;
+    webhookDelivered: (status?: number) => string;
+    webhookFailed: string;
+    webhookSending: string;
     copyReceipt: string;
     receiptCopied: string;
     viewOnBlockscout: string;
@@ -457,6 +461,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       errMissingConcept: "Ingresá un concepto o referencia para la orden.",
       errInvalidWallet:
         "Ingresá una wallet receptora EVM válida (0x...) para cobrar on-chain.",
+      errInvalidWebhookUrl:
+        "La webhook_url debe comenzar con https:// y ser una URL válida.",
       createdTitle: "Orden creada:",
       closeNotice: "Cerrar aviso",
       copyLink: "Copiar link",
@@ -545,7 +551,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       networkLabel: "Red",
       networkValue: "Soneium Minato Testnet (1946)",
       payerWalletLabel: "Wallet pagadora",
-      webhookTargetLabel: "Webhook destino",
+      webhookTargetLabel: "Webhook",
+      webhookDelivered: (status) =>
+        status ? `Entregado (HTTP ${status})` : "Entregado",
+      webhookFailed: "No respondió (orden liquidada)",
+      webhookSending: "Notificando...",
       copyReceipt: "Copiar recibo",
       receiptCopied: "Recibo copiado",
       viewOnBlockscout: "Ver en Blockscout",
@@ -774,6 +784,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       errMissingConcept: "Enter a description or reference for the order.",
       errInvalidWallet:
         "Enter a valid EVM receiving wallet (0x...) to settle on-chain.",
+      errInvalidWebhookUrl:
+        "webhook_url must start with https:// and be a valid URL.",
       createdTitle: "Order created:",
       closeNotice: "Dismiss notice",
       copyLink: "Copy link",
@@ -862,7 +874,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       networkLabel: "Network",
       networkValue: "Soneium Minato Testnet (1946)",
       payerWalletLabel: "Payer wallet",
-      webhookTargetLabel: "Webhook target",
+      webhookTargetLabel: "Webhook",
+      webhookDelivered: (status) =>
+        status ? `Delivered (HTTP ${status})` : "Delivered",
+      webhookFailed: "Delivery failed (order settled)",
+      webhookSending: "Dispatching...",
       copyReceipt: "Copy receipt",
       receiptCopied: "Receipt copied",
       viewOnBlockscout: "View on Blockscout",

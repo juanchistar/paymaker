@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHmac } from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 import { calculateSplit } from "@/lib/orders";
@@ -25,10 +26,18 @@ interface PayMakerOrderRow {
   updated_at: string | null;
 }
 
+interface CachedDispatchResult {
+  ok: boolean;
+  status?: number;
+  dispatchedAt: string;
+}
+
+// Idempotency guard per settled (orderId:txHash) within runtime instance
+const dispatchedEvents = new Map<string, CachedDispatchResult>();
+
 function isPrivateOrReservedIp(ip: string): boolean {
   const normalized = ip.toLowerCase();
 
-  // Handle IPv4-mapped IPv6 addresses like ::ffff:127.0.0.1
   if (normalized.startsWith("::ffff:")) {
     return isPrivateOrReservedIp(normalized.slice(7));
   }
@@ -39,27 +48,27 @@ function isPrivateOrReservedIp(ip: string): boolean {
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
     const [a, b] = parts;
 
-    if (a === 0) return true; // 0.0.0.0/8
-    if (a === 10) return true; // 10.0.0.0/8
-    if (a === 127) return true; // 127.0.0.0/8 loopback
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / metadata
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-    if (a >= 224) return true; // multicast & reserved
+    if (a === 0) return true;
+    if (a === 10) return true;
+    if (a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
     return false;
   }
 
   if (version === 6) {
     if (normalized === "::1" || normalized === "::") return true;
-    if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true; // fc00::/7 ULA
+    if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
     if (
       normalized.startsWith("fe8") ||
       normalized.startsWith("fe9") ||
       normalized.startsWith("fea") ||
       normalized.startsWith("feb")
     ) {
-      return true; // fe80::/10 link-local
+      return true;
     }
     return false;
   }
@@ -202,6 +211,18 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const idempotencyKey = `${row.id}:${txHash.toLowerCase()}`;
+  const existingDispatch = dispatchedEvents.get(idempotencyKey);
+  if (existingDispatch) {
+    return NextResponse.json({
+      ok: existingDispatch.ok,
+      dispatched: false,
+      idempotent: true,
+      status: existingDispatch.status,
+      reason: "Webhook already dispatched for this order.",
+    });
+  }
+
   const safeUrl = await validateWebhookUrl(row.webhook_url);
   if (!safeUrl) {
     return NextResponse.json(
@@ -220,31 +241,52 @@ export async function POST(req: NextRequest) {
     row.fee_amount !== null && row.fee_amount !== undefined
       ? Number(row.fee_amount)
       : fallbackSplit.feeAmount;
+  const timestamp = row.updated_at ?? new Date().toISOString();
 
   const payload = {
     event: "order.paid",
-    orderId: row.id,
+    order_id: row.id,
     concept: row.concept,
-    amountUsdc,
-    merchantAmount,
-    feeAmount,
-    merchantWallet: row.merchant_wallet,
-    payerWallet: row.payer_wallet ?? null,
-    txHash,
-    chainId: row.chain_id ?? SONEIUM_MINATO_CHAIN_ID,
-    paidAt: row.updated_at ?? new Date().toISOString(),
+    amount: amountUsdc,
+    amount_usdc: amountUsdc,
+    merchant_amount: merchantAmount,
+    fee_amount: feeAmount,
+    token: "mUSDC",
+    status: "paid",
+    merchant_wallet: row.merchant_wallet,
+    payer_wallet: row.payer_wallet ?? null,
+    tx_hash: txHash,
+    chain_id: row.chain_id ?? SONEIUM_MINATO_CHAIN_ID,
+    timestamp,
   };
+
+  const rawBody = JSON.stringify(payload);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-PayMaker-Event": "order.paid",
+  };
+
+  const webhookSecret = (process.env.WEBHOOK_SECRET || "").trim();
+  if (webhookSecret) {
+    const signature = createHmac("sha256", webhookSecret)
+      .update(rawBody)
+      .digest("hex");
+    headers["X-PayMaker-Signature"] = `sha256=${signature}`;
+  }
 
   try {
     const response = await fetch(safeUrl.toString(), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-PayMaker-Event": "order.paid",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000),
+      headers,
+      body: rawBody,
+      signal: AbortSignal.timeout(5000),
       redirect: "manual",
+    });
+
+    dispatchedEvents.set(idempotencyKey, {
+      ok: response.ok,
+      status: response.status,
+      dispatchedAt: new Date().toISOString(),
     });
 
     return NextResponse.json({
@@ -253,12 +295,16 @@ export async function POST(req: NextRequest) {
       status: response.status,
     });
   } catch (err) {
+    dispatchedEvents.set(idempotencyKey, {
+      ok: false,
+      dispatchedAt: new Date().toISOString(),
+    });
+
     return NextResponse.json(
       {
         ok: false,
         dispatched: true,
-        error:
-          err instanceof Error ? err.message : "Webhook delivery failed.",
+        error: err instanceof Error ? err.message : "Webhook delivery failed.",
       },
       { status: 502 }
     );

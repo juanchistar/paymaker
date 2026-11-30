@@ -2,6 +2,8 @@ export type OrderStatus = "pending" | "paid" | "expired";
 
 export type ExpirationOption = "15m" | "1h" | "24h" | "7d";
 
+export type WebhookDeliveryStatus = "pending" | "delivered" | "failed";
+
 export interface PayMakerOrder {
   id: string;
   amountUsdc: number;
@@ -16,6 +18,8 @@ export interface PayMakerOrder {
   txHash?: string;
   paidAt?: string;
   payerWallet?: string;
+  webhookStatus?: WebhookDeliveryStatus;
+  webhookHttpStatus?: number;
 }
 
 export interface SplitBreakdown {
