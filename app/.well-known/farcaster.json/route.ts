@@ -23,12 +23,6 @@ export async function GET() {
       "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
     ogImageUrl: `${BASE_URL}/images/paymaker-hero-1200x630.png`,
     buttonTitle: "Open PayMaker",
-    // Startale Extension properties
-    screenCompatibility: {
-      desktop: true,
-      landscapeOnly: false,
-    },
-    featuredBannerImageUrl: `${BASE_URL}/images/paymaker-banner-2400x1260.png`,
   };
 
   const manifest = {
@@ -38,6 +32,13 @@ export async function GET() {
       signature: "",
     },
     frame: frameConfig,
+    startale: {
+      screenCompatibility: {
+        desktop: true,
+        landscapeOnly: false,
+      },
+      featuredBannerImageUrl: `${BASE_URL}/images/paymaker-banner-2400x1260.png`,
+    },
   };
 
   return NextResponse.json(manifest, {
