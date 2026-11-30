@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Code2,
   CreditCard,
+  Download,
+  FileText,
   Layers,
   Link2,
   PlusCircle,
@@ -335,6 +337,58 @@ export default function LandingPage() {
                       <CreditCard className="h-4 w-4" />
                       {t.landing.readyCta}
                     </Link>
+
+                    <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-3 py-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
+                        <FileText className="h-3.5 w-3.5 text-usdc" />
+                        {t.landing.whitepaperBadge}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <a
+                          href="/docs/paymaker-whitepaper-v2-es.pdf"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium transition ${
+                            locale === "es"
+                              ? "border-usdc/50 bg-usdc/15 text-usdc"
+                              : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          {t.landing.whitepaperEsLabel}
+                        </a>
+                        <a
+                          href="/docs/paymaker-whitepaper-v2-es.pdf"
+                          download="paymaker-whitepaper-v2-es.pdf"
+                          title={`${t.landing.whitepaperDownloadAria} (ES)`}
+                          aria-label={`${t.landing.whitepaperDownloadAria} (ES)`}
+                          className="rounded-lg border border-white/10 bg-white/[0.03] p-1.5 text-slate-400 transition hover:border-usdc/40 hover:text-usdc"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+
+                        <a
+                          href="/docs/paymaker-whitepaper-v2-en.pdf"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium transition ${
+                            locale === "en"
+                              ? "border-usdc/50 bg-usdc/15 text-usdc"
+                              : "border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          {t.landing.whitepaperEnLabel}
+                        </a>
+                        <a
+                          href="/docs/paymaker-whitepaper-v2-en.pdf"
+                          download="paymaker-whitepaper-v2-en.pdf"
+                          title={`${t.landing.whitepaperDownloadAria} (EN)`}
+                          aria-label={`${t.landing.whitepaperDownloadAria} (EN)`}
+                          className="rounded-lg border border-white/10 bg-white/[0.03] p-1.5 text-slate-400 transition hover:border-usdc/40 hover:text-usdc"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 </div>
 

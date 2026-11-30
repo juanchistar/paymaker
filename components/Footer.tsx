@@ -19,10 +19,26 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
             <Link href="/dashboard" className="transition hover:text-white">
               {t.footer.dashboard}
             </Link>
+            <a
+              href="/docs/paymaker-whitepaper-v2-es.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition hover:text-usdc"
+            >
+              {t.footer.whitepaperEs}
+            </a>
+            <a
+              href="/docs/paymaker-whitepaper-v2-en.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition hover:text-usdc"
+            >
+              {t.footer.whitepaperEn}
+            </a>
             <a
               href="https://blockmaker.xyz"
               target="_blank"

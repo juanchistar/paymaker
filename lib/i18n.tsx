@@ -55,6 +55,8 @@ export interface Translations {
   footer: {
     description: string;
     dashboard: string;
+    whitepaperEs: string;
+    whitepaperEn: string;
     ecosystem: string;
     builtBy: string;
     networkTag: string;
@@ -105,6 +107,10 @@ export interface Translations {
     readyBodyMid2: string;
     readyBodyEnd: string;
     readyCta: string;
+    whitepaperBadge: string;
+    whitepaperEsLabel: string;
+    whitepaperEnLabel: string;
+    whitepaperDownloadAria: string;
     jsonHeaderTitle: string;
     jsonHeaderRight: string;
   };
@@ -316,6 +322,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       description:
         "Órdenes de cobro automáticas en USDC sin custodia. Liquidación directa 99% comercio / 1% protocolo sobre Soneium, recibos verificables y webhooks en tiempo real.",
       dashboard: "Dashboard",
+      whitepaperEs: "Whitepaper ES",
+      whitepaperEn: "Whitepaper EN",
       ecosystem: "Ecosistema BlockMaker",
       builtBy: "Construido por",
       networkTag: "Soneium Minato Testnet (Chain ID 1946)",
@@ -411,6 +419,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       readyBodyMid2: "en",
       readyBodyEnd: "con reparto atómico 99% / 1% verificable en Blockscout.",
       readyCta: "Abrir Dashboard",
+      whitepaperBadge: "Whitepaper v2.0 (PDF)",
+      whitepaperEsLabel: "Whitepaper ES",
+      whitepaperEnLabel: "Whitepaper EN",
+      whitepaperDownloadAria: "Descargar PDF",
       jsonHeaderTitle: "Ejemplo de evento · OrderPaid",
       jsonHeaderRight: "Estructura JSON",
     },
@@ -639,6 +651,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       description:
         "Non-custodial automated USDC payment orders. Direct 99% merchant / 1% protocol settlement on Soneium, verifiable receipts, and real-time webhooks.",
       dashboard: "Dashboard",
+      whitepaperEs: "Whitepaper ES",
+      whitepaperEn: "Whitepaper EN",
       ecosystem: "BlockMaker Ecosystem",
       builtBy: "Built by",
       networkTag: "Soneium Minato Testnet (Chain ID 1946)",
@@ -734,6 +748,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       readyBodyMid2: "on",
       readyBodyEnd: "with an atomic 99% / 1% split verifiable on Blockscout.",
       readyCta: "Open Dashboard",
+      whitepaperBadge: "Whitepaper v2.0 (PDF)",
+      whitepaperEsLabel: "Whitepaper ES",
+      whitepaperEnLabel: "Whitepaper EN",
+      whitepaperDownloadAria: "Download PDF",
       jsonHeaderTitle: "Event example · OrderPaid",
       jsonHeaderRight: "JSON Schema",
     },
