@@ -30,7 +30,6 @@ export async function GET() {
       payload: "",
       signature: "",
     },
-    miniapp: miniAppConfig,
     frame: miniAppConfig,
   };
 
