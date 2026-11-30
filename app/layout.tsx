@@ -16,6 +16,33 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const FRAME_EMBED = {
+  version: "1",
+  imageUrl: "https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png",
+  button: {
+    title: "Open PayMaker",
+    action: {
+      type: "launch_frame",
+      name: "PayMaker",
+      url: "https://pay.blockmaker.xyz",
+      splashImageUrl:
+        "https://pay.blockmaker.xyz/images/paymaker-splash-200.png",
+      splashBackgroundColor: "#07090E",
+    },
+  },
+};
+
+const MINIAPP_EMBED = {
+  ...FRAME_EMBED,
+  button: {
+    ...FRAME_EMBED.button,
+    action: {
+      ...FRAME_EMBED.button.action,
+      type: "launch_miniapp",
+    },
+  },
+};
+
 export const metadata: Metadata = {
   title: "PayMaker — Órdenes de cobro automáticas en USDC",
   description:
@@ -24,6 +51,17 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     shortcut: "/icon.svg",
+  },
+  openGraph: {
+    title: "PayMaker — Automated Payment Orders",
+    description:
+      "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
+    url: "https://pay.blockmaker.xyz",
+    images: ["https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png"],
+  },
+  other: {
+    "fc:frame": JSON.stringify(FRAME_EMBED),
+    "fc:miniapp": JSON.stringify(MINIAPP_EMBED),
   },
 };
 
