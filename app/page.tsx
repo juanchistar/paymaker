@@ -13,6 +13,7 @@ import {
   FileText,
   Layers,
   Link2,
+  Mail,
   PlusCircle,
   ShieldCheck,
   Ticket,
@@ -389,6 +390,19 @@ export default function LandingPage() {
                         </a>
                       </div>
                     </div>
+                  </div>
+
+                  <div className="pt-1">
+                    <a
+                      href="mailto:paymaker@cortantescreativos.com.ar"
+                      className="inline-flex flex-wrap items-center gap-2 text-xs text-slate-400 transition hover:text-brand"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-brand" />
+                      <span>{t.landing.contactLabel}</span>
+                      <span className="font-mono text-slate-200 underline decoration-white/20 underline-offset-4 hover:text-brand">
+                        paymaker@cortantescreativos.com.ar
+                      </span>
+                    </a>
                   </div>
                 </div>
 

@@ -57,6 +57,7 @@ export interface Translations {
     dashboard: string;
     whitepaperEs: string;
     whitepaperEn: string;
+    contactLabel: string;
     ecosystem: string;
     builtBy: string;
     networkTag: string;
@@ -111,6 +112,7 @@ export interface Translations {
     whitepaperEsLabel: string;
     whitepaperEnLabel: string;
     whitepaperDownloadAria: string;
+    contactLabel: string;
     jsonHeaderTitle: string;
     jsonHeaderRight: string;
   };
@@ -324,6 +326,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       dashboard: "Dashboard",
       whitepaperEs: "Whitepaper ES",
       whitepaperEn: "Whitepaper EN",
+      contactLabel: "Contacto:",
       ecosystem: "Ecosistema BlockMaker",
       builtBy: "Construido por",
       networkTag: "Soneium Minato Testnet (Chain ID 1946)",
@@ -423,6 +426,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       whitepaperEsLabel: "Whitepaper ES",
       whitepaperEnLabel: "Whitepaper EN",
       whitepaperDownloadAria: "Descargar PDF",
+      contactLabel: "Contacto / Soporte:",
       jsonHeaderTitle: "Ejemplo de evento · OrderPaid",
       jsonHeaderRight: "Estructura JSON",
     },
@@ -653,6 +657,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       dashboard: "Dashboard",
       whitepaperEs: "Whitepaper ES",
       whitepaperEn: "Whitepaper EN",
+      contactLabel: "Support:",
       ecosystem: "BlockMaker Ecosystem",
       builtBy: "Built by",
       networkTag: "Soneium Minato Testnet (Chain ID 1946)",
@@ -752,6 +757,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       whitepaperEsLabel: "Whitepaper ES",
       whitepaperEnLabel: "Whitepaper EN",
       whitepaperDownloadAria: "Download PDF",
+      contactLabel: "Support & Contact:",
       jsonHeaderTitle: "Event example · OrderPaid",
       jsonHeaderRight: "JSON Schema",
     },

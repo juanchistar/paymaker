@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Mail } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { BrandLogo } from "./BrandLogo";
 
@@ -38,6 +38,16 @@ export function Footer() {
               className="transition hover:text-usdc"
             >
               {t.footer.whitepaperEn}
+            </a>
+            <a
+              href="mailto:paymaker@cortantescreativos.com.ar"
+              className="inline-flex items-center gap-1.5 text-slate-300 transition hover:text-brand"
+            >
+              <Mail className="h-3.5 w-3.5 text-brand" />
+              <span>{t.footer.contactLabel}</span>
+              <span className="font-mono text-[11px]">
+                paymaker@cortantescreativos.com.ar
+              </span>
             </a>
             <a
               href="https://blockmaker.xyz"
