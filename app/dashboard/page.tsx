@@ -343,7 +343,26 @@ export default function DashboardPage() {
                 )}
               </p>
               {wallet.error && (
-                <p className="text-xs text-rose-300">{wallet.error}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <p className="text-xs text-rose-300">{wallet.error}</p>
+                  {wallet.isNoProviderError && (
+                    <button
+                      type="button"
+                      disabled={wallet.isDetecting || wallet.isConnecting}
+                      onClick={async () => {
+                        const found = await wallet.retryDetection();
+                        if (found) {
+                          await wallet.connect();
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-usdc/35 bg-usdc/10 px-2.5 py-1 text-[11px] font-medium text-usdc transition hover:bg-usdc/20 disabled:opacity-60"
+                    >
+                      {wallet.isDetecting
+                        ? t.wallet.detecting
+                        : t.wallet.retryDetection}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

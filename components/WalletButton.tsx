@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, LogOut, RefreshCw, Wallet } from "lucide-react";
+import { AlertTriangle, LogOut, RefreshCw, Wallet, X } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import { useLanguage } from "@/lib/i18n";
 import { formatUsdc, truncateAddress } from "@/lib/orders";
@@ -13,31 +13,80 @@ export function WalletButton() {
     musdcBalance,
     musdcAddress,
     isConnecting,
+    isDetecting,
     isSwitchingNetwork,
     isRefreshingBalance,
+    error,
+    isNoProviderError,
     connect,
     disconnect,
+    retryDetection,
+    clearError,
     switchToMinato,
     refreshBalance,
   } = useWallet();
   const { locale, t } = useLanguage();
 
+  const handleRetryAndConnect = async () => {
+    const found = await retryDetection();
+    if (found) {
+      await connect();
+    }
+  };
+
   if (!isConnected) {
     return (
-      <button
-        type="button"
-        onClick={connect}
-        disabled={isConnecting}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-usdc/35 bg-usdc/10 px-2 py-1.5 text-[11px] font-medium text-usdc transition hover:bg-usdc/20 disabled:opacity-60 sm:px-3 sm:py-2 sm:text-xs"
-      >
-        <Wallet className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">
-          {isConnecting ? t.wallet.connecting : t.wallet.connect}
-        </span>
-        <span className="sm:hidden">
-          {isConnecting ? t.wallet.connecting : t.wallet.connectShort}
-        </span>
-      </button>
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          onClick={connect}
+          disabled={isConnecting || isDetecting}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-usdc/35 bg-usdc/10 px-2 py-1.5 text-[11px] font-medium text-usdc transition hover:bg-usdc/20 disabled:opacity-60 sm:px-3 sm:py-2 sm:text-xs"
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">
+            {isDetecting
+              ? t.wallet.detecting
+              : isConnecting
+                ? t.wallet.connecting
+                : t.wallet.connect}
+          </span>
+          <span className="sm:hidden">
+            {isDetecting
+              ? t.wallet.detecting
+              : isConnecting
+                ? t.wallet.connecting
+                : t.wallet.connectShort}
+          </span>
+        </button>
+
+        {isNoProviderError && error && (
+          <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-rose-400/30 bg-surface-card p-3 shadow-xl backdrop-blur-xl">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs leading-relaxed text-rose-200">{error}</p>
+              <button
+                type="button"
+                onClick={clearError}
+                aria-label="Close"
+                className="shrink-0 text-slate-400 transition hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetryAndConnect}
+              disabled={isDetecting || isConnecting}
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-usdc/35 bg-usdc/15 px-2.5 py-1.5 text-[11px] font-medium text-usdc transition hover:bg-usdc/25 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${isDetecting ? "animate-spin" : ""}`}
+              />
+              {isDetecting ? t.wallet.detecting : t.wallet.retryDetection}
+            </button>
+          </div>
+        )}
+      </div>
     );
   }
 

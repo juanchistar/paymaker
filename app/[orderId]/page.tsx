@@ -134,9 +134,9 @@ export default function PublicCheckoutPage() {
   const refreshAllowance = useCallback(async () => {
     // Solo lectura de allowance en mUSDC cuando MetaMask está conectada en Minato (1946).
     // Nunca ejecuta approve, payOrder ni muta el estado de la orden al montar.
+    const injected = wallet.getProvider();
     if (
-      typeof window === "undefined" ||
-      !window.ethereum ||
+      !injected ||
       !wallet.address ||
       !wallet.isCorrectNetwork ||
       !wallet.musdcAddress ||
@@ -147,7 +147,7 @@ export default function PublicCheckoutPage() {
     }
 
     try {
-      const provider = new BrowserProvider(window.ethereum);
+      const provider = new BrowserProvider(injected);
       const token = new Contract(wallet.musdcAddress, MOCK_USDC_ABI, provider);
       const currentAllowance: bigint = await token.allowance(
         wallet.address,
@@ -158,9 +158,7 @@ export default function PublicCheckoutPage() {
       setAllowanceRaw(BigInt(0));
     }
   }, [
-    wallet.address,
-    wallet.isCorrectNetwork,
-    wallet.musdcAddress,
+    wallet,
     routerAddress,
   ]);
 
@@ -215,9 +213,10 @@ export default function PublicCheckoutPage() {
   }
 
   async function handleApproveMusdc() {
+    const injected = wallet.getProvider();
     if (
       isPaymentLocked ||
-      !window.ethereum ||
+      !injected ||
       !wallet.address ||
       !wallet.musdcAddress ||
       !routerAddress ||
@@ -232,7 +231,7 @@ export default function PublicCheckoutPage() {
       const validOrder = await validateOrderBeforeTx();
       if (!validOrder) return;
 
-      const provider = new BrowserProvider(window.ethereum);
+      const provider = new BrowserProvider(injected);
       const signer = await provider.getSigner();
       const token = new Contract(wallet.musdcAddress, MOCK_USDC_ABI, signer);
       const tx = await token.approve(routerAddress, requiredAmountRaw);
@@ -248,10 +247,11 @@ export default function PublicCheckoutPage() {
   }
 
   async function handlePayOnChainMusdc() {
+    const injected = wallet.getProvider();
     if (
       isPaymentLocked ||
       !order ||
-      !window.ethereum ||
+      !injected ||
       !wallet.isConnected ||
       !wallet.address ||
       !isAddress(wallet.address) ||
@@ -271,7 +271,7 @@ export default function PublicCheckoutPage() {
       const validOrder = await validateOrderBeforeTx();
       if (!validOrder) return;
 
-      const provider = new BrowserProvider(window.ethereum);
+      const provider = new BrowserProvider(injected);
       const signer = await provider.getSigner();
       const signerAddress = await signer.getAddress();
       const router = new Contract(routerAddress, PAYMAKER_ROUTER_ABI, signer);
@@ -703,9 +703,26 @@ export default function PublicCheckoutPage() {
                       )}
 
                       {(resolvedTxError || wallet.error) && (
-                        <p className="mt-3 rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-300">
-                          {resolvedTxError ?? wallet.error}
-                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-300">
+                          <span>{resolvedTxError ?? wallet.error}</span>
+                          {!resolvedTxError && wallet.isNoProviderError && (
+                            <button
+                              type="button"
+                              disabled={wallet.isDetecting || wallet.isConnecting}
+                              onClick={async () => {
+                                const found = await wallet.retryDetection();
+                                if (found) {
+                                  await wallet.connect();
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-usdc/35 bg-usdc/15 px-2.5 py-1 text-[11px] font-medium text-usdc transition hover:bg-usdc/25 disabled:opacity-60"
+                            >
+                              {wallet.isDetecting
+                                ? t.wallet.detecting
+                                : t.wallet.retryDetection}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
