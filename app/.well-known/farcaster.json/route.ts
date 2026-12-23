@@ -8,7 +8,7 @@ export async function GET() {
     name: "PayMaker",
     subtitle: "Automated Payment Orders in USDC",
     description:
-      "Órdenes de cobro automáticas en USDC sin custodia sobre Soneium (99% comercio / 1% comisión). Non-custodial automated USDC payment orders on Soneium.",
+      "Non-custodial automated USDC payment orders on Soneium with atomic 99% merchant / 1% fee split.",
     homeUrl: BASE_URL,
     iconUrl: `${BASE_URL}/images/paymaker-icon-1024.png`,
     splashImageUrl: `${BASE_URL}/images/paymaker-splash-200.png`,
@@ -27,11 +27,12 @@ export async function GET() {
 
   const manifest = {
     accountAssociation: {
-      header: "",
-      payload: "",
-      signature: "",
+      header: process.env.FARCASTER_ACCOUNT_ASSOCIATION_HEADER || "",
+      payload: process.env.FARCASTER_ACCOUNT_ASSOCIATION_PAYLOAD || "",
+      signature: process.env.FARCASTER_ACCOUNT_ASSOCIATION_SIGNATURE || "",
     },
     frame: frameConfig,
+    miniapp: frameConfig,
     startale: {
       screenCompatibility: {
         desktop: true,

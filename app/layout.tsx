@@ -44,19 +44,33 @@ const MINIAPP_EMBED = {
 };
 
 export const metadata: Metadata = {
-  title: "PayMaker — Órdenes de cobro automáticas en USDC",
+  title: "PayMaker — Automated USDC Payment Orders",
   description:
-    "Creá órdenes de cobro en USDC sin custodia sobre Soneium. Reparto automático 99% comercio / 1% comisión, recibos digitales y webhooks en tiempo real. Parte del ecosistema BlockMaker.",
+    "Non-custodial automated USDC payment orders on Soneium with atomic 99% merchant / 1% fee split, verifiable receipts, and real-time webhooks. Part of the BlockMaker ecosystem.",
   metadataBase: new URL("https://pay.blockmaker.xyz"),
+  alternates: {
+    canonical: "https://pay.blockmaker.xyz",
+  },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/images/paymaker-icon-1024.png", type: "image/png", sizes: "1024x1024" },
+    ],
     shortcut: "/icon.svg",
+    apple: [{ url: "/images/paymaker-icon-1024.png", sizes: "1024x1024", type: "image/png" }],
   },
   openGraph: {
     title: "PayMaker — Automated Payment Orders",
     description:
       "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
     url: "https://pay.blockmaker.xyz",
+    images: ["https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PayMaker — Automated Payment Orders",
+    description:
+      "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
     images: ["https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png"],
   },
   other: {
