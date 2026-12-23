@@ -22,6 +22,7 @@ export interface Translations {
   nav: {
     howItWorks: string;
     useCases: string;
+    howItWorksAndCases: string;
     goToDashboard: string;
     dashboardShort: string;
     landing: string;
@@ -286,6 +287,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     nav: {
       howItWorks: "Cómo funciona",
       useCases: "Casos de uso",
+      howItWorksAndCases: "Cómo funciona · Casos",
       goToDashboard: "Ir al Dashboard",
       dashboardShort: "Dashboard",
       landing: "Landing",
@@ -622,6 +624,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     nav: {
       howItWorks: "How it works",
       useCases: "Use cases",
+      howItWorksAndCases: "How it works · Use cases",
       goToDashboard: "Go to Dashboard",
       dashboardShort: "Dashboard",
       landing: "Landing",

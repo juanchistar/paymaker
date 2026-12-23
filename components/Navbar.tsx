@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Globe, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, Globe, LayoutDashboard } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { BrandLogo } from "./BrandLogo";
 import { WalletButton } from "./WalletButton";
@@ -27,7 +27,7 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
         <div className="flex shrink-0 items-center gap-2.5">
           <BrandLogo className="shrink-0" />
           {variant === "landing" && (
-            <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-200 sm:inline-flex lg:hidden 2xl:inline-flex">
+            <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-200 sm:inline-flex lg:hidden xl:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
               Minato Testnet · 1946
             </span>
@@ -35,45 +35,12 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
         </div>
 
         {variant === "landing" && (
-          <nav className="hidden items-center whitespace-nowrap text-slate-400 lg:flex lg:gap-3.5 lg:text-xs xl:gap-5 xl:text-[13px]">
+          <nav className="hidden items-center whitespace-nowrap text-slate-400 lg:flex lg:text-xs xl:text-[13px]">
             <a
               href="#como-funciona"
               className="whitespace-nowrap transition-colors hover:text-white"
             >
-              {t.nav.howItWorks}
-            </a>
-            <a
-              href="#casos-de-uso"
-              className="whitespace-nowrap transition-colors hover:text-white"
-            >
-              {t.nav.useCases}
-            </a>
-            <a
-              href="https://blockmaker.xyz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
-            >
-              blockmaker.xyz
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            </a>
-            <a
-              href="https://app.blockmaker.xyz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
-            >
-              BlockMaker dApp
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-            </a>
-            <a
-              href="https://play.blockmaker.xyz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
-            >
-              AniMaker
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              {t.nav.howItWorksAndCases}
             </a>
           </nav>
         )}
