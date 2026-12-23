@@ -49,6 +49,24 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               blockmaker.xyz
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
+            <a
+              href="https://app.blockmaker.xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-brand"
+            >
+              BlockMaker dApp
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="https://play.blockmaker.xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-brand"
+            >
+              AniMaker
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
           </nav>
         )}
 
