@@ -23,11 +23,11 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-surface/80 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
-        <div className="flex min-w-0 items-center gap-2">
-          <BrandLogo className="min-w-0 shrink-0" />
+      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
+        <div className="flex shrink-0 items-center gap-2.5">
+          <BrandLogo className="shrink-0" />
           {variant === "landing" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-200 whitespace-nowrap">
+            <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-200 sm:inline-flex lg:hidden 2xl:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
               Minato Testnet · 1946
             </span>
@@ -35,16 +35,16 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
         </div>
 
         {variant === "landing" && (
-          <nav className="hidden items-center gap-5 text-sm text-slate-400 md:flex lg:gap-7">
+          <nav className="hidden items-center whitespace-nowrap text-slate-400 lg:flex lg:gap-3.5 lg:text-xs xl:gap-5 xl:text-[13px]">
             <a
               href="#como-funciona"
-              className="transition-colors hover:text-white"
+              className="whitespace-nowrap transition-colors hover:text-white"
             >
               {t.nav.howItWorks}
             </a>
             <a
               href="#casos-de-uso"
-              className="transition-colors hover:text-white"
+              className="whitespace-nowrap transition-colors hover:text-white"
             >
               {t.nav.useCases}
             </a>
@@ -52,28 +52,28 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
               href="https://blockmaker.xyz"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-brand"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
             >
               blockmaker.xyz
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             </a>
             <a
               href="https://app.blockmaker.xyz"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-brand"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
             >
               BlockMaker dApp
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             </a>
             <a
               href="https://play.blockmaker.xyz"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-brand"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-slate-300 transition-colors hover:text-brand"
             >
               AniMaker
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             </a>
           </nav>
         )}
@@ -102,7 +102,7 @@ export function Navbar({ variant = "landing" }: NavbarProps) {
           </div>
         )}
 
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
           {/* Language switcher ES / EN */}
           <div
             role="group"
