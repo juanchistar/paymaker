@@ -6,9 +6,9 @@ export async function GET() {
   const frameConfig = {
     version: "1",
     name: "PayMaker",
-    subtitle: "Automated Payment Orders in USDC",
+    subtitle: "Automated Payment Orders (Minato Testnet · mUSDC)",
     description:
-      "Non-custodial automated USDC payment orders on Soneium with atomic 99% merchant / 1% fee split.",
+      "Non-custodial automated payment orders on Soneium (Minato Testnet · mUSDC) with atomic 99% merchant / 1% fee split.",
     homeUrl: BASE_URL,
     iconUrl: `${BASE_URL}/images/paymaker-icon-1024.png`,
     splashImageUrl: `${BASE_URL}/images/paymaker-splash-200.png`,
@@ -18,9 +18,9 @@ export async function GET() {
     primaryCategory: "finance",
     tags: ["payments", "usdc", "soneium", "checkout", "blockmaker"],
     tagline: "Automated Payment Orders",
-    ogTitle: "PayMaker — Automated Payment Orders",
+    ogTitle: "PayMaker — Automated Payment Orders (Minato Testnet · mUSDC)",
     ogDescription:
-      "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
+      "Non-custodial automated payment orders on Soneium (Minato Testnet · mUSDC) with atomic 99% / 1% split.",
     ogImageUrl: `${BASE_URL}/images/paymaker-hero-1200x630.png`,
     buttonTitle: "Open PayMaker",
   };

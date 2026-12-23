@@ -395,6 +395,7 @@ export default function PublicCheckoutPage() {
       `${t.checkout.receiptMerchant}: ${formatUsdc(s.merchantAmount, locale)} mUSDC -> ${o.merchantWallet}`,
       `${t.checkout.receiptFee}: ${formatUsdc(s.feeAmount, locale)} mUSDC`,
       `${t.checkout.receiptNetwork}: ${t.checkout.networkValue}`,
+      t.checkout.testnetNotice,
       `${t.checkout.payerWalletLabel}: ${o.payerWallet ?? t.checkout.notRecorded}`,
       `${t.checkout.receiptTxHash}: ${o.txHash ?? t.checkout.notRecorded}`,
       `${t.checkout.receiptExplorer}: ${o.txHash ? `${SONEIUM_MINATO_EXPLORER_URL}/tx/${o.txHash}` : t.checkout.notRecorded}`,
@@ -491,6 +492,9 @@ export default function PublicCheckoutPage() {
                       mUSDC
                     </span>
                   </div>
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] text-amber-200">
+                    {t.checkout.testnetNotice}
+                  </p>
                   <p className="mt-3 text-sm text-slate-200">{order.concept}</p>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3 font-mono text-[11px] text-slate-400">

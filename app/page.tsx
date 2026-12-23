@@ -58,13 +58,13 @@ export default function LandingPage() {
                   <span className="text-brand/40">•</span>
                   <span>{t.landing.heroBadgeSplit}</span>
                   <span className="text-brand/40">•</span>
-                  <span>Soneium Minato</span>
+                  <span>Soneium Minato Testnet (1946)</span>
                 </div>
 
                 <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
                   {t.landing.heroTitlePrefix}{" "}
                   <span className="bg-gradient-to-r from-brand via-emerald-300 to-usdc bg-clip-text text-transparent">
-                    USDC
+                    mUSDC
                   </span>
                   .
                 </h1>
@@ -75,6 +75,10 @@ export default function LandingPage() {
                     {t.landing.heroSubtitleHighlight}
                   </span>{" "}
                   {t.landing.heroSubtitleEnd}
+                </p>
+
+                <p className="max-w-xl rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3.5 py-2 font-mono text-[11px] text-amber-200/90">
+                  {t.landing.mainnetTokenNote}
                 </p>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -153,7 +157,7 @@ export default function LandingPage() {
                         {formatUsdc(250, locale)}
                       </span>
                       <span className="font-mono text-sm font-medium text-usdc">
-                        USDC
+                        mUSDC (Testnet)
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-slate-400">
@@ -169,7 +173,7 @@ export default function LandingPage() {
                         <span className="text-brand">(99%)</span>
                       </span>
                       <span className="font-medium text-white">
-                        {formatUsdc(247.5, locale)} USDC
+                        {formatUsdc(247.5, locale)} mUSDC
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -177,7 +181,7 @@ export default function LandingPage() {
                         {t.landing.previewFeeLabel}
                       </span>
                       <span className="text-slate-300">
-                        {formatUsdc(2.5, locale)} USDC
+                        {formatUsdc(2.5, locale)} mUSDC
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
@@ -419,14 +423,16 @@ export default function LandingPage() {
                     </div>
                     <pre className="overflow-x-auto leading-relaxed text-slate-300">
 {`{
-  "event": "OrderPaid",
+  "event": "order.paid",
   "order_id": "ord_1001",
-  "network": "soneium-minato (1946)",
-  "amount_usdc": "250.00",
-  "split": {
-    "merchant_99": "247.50",
-    "protocol_1": "2.50"
-  },
+  "token": "mUSDC",
+  "token_address": "0x...",
+  "chain_id": 1946,
+  "is_testnet": true,
+  "amount": 250,
+  "amount_usdc": 250,
+  "merchant_amount": 247.5,
+  "fee_amount": 2.5,
   "tx_hash": "0x..."
 }`}
                     </pre>

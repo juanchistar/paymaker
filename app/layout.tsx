@@ -44,9 +44,9 @@ const MINIAPP_EMBED = {
 };
 
 export const metadata: Metadata = {
-  title: "PayMaker — Automated USDC Payment Orders",
+  title: "PayMaker — Automated USDC Payment Orders (Minato Testnet · mUSDC)",
   description:
-    "Non-custodial automated USDC payment orders on Soneium with atomic 99% merchant / 1% fee split, verifiable receipts, and real-time webhooks. Part of the BlockMaker ecosystem.",
+    "Non-custodial automated payment orders on Soneium (Minato Testnet · mUSDC) with atomic 99% merchant / 1% fee split, verifiable receipts, and real-time webhooks. Part of the BlockMaker ecosystem.",
   metadataBase: new URL("https://pay.blockmaker.xyz"),
   alternates: {
     canonical: "https://pay.blockmaker.xyz",
@@ -60,17 +60,17 @@ export const metadata: Metadata = {
     apple: [{ url: "/images/paymaker-icon-1024.png", sizes: "1024x1024", type: "image/png" }],
   },
   openGraph: {
-    title: "PayMaker — Automated Payment Orders",
+    title: "PayMaker — Automated Payment Orders (Minato Testnet · mUSDC)",
     description:
-      "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
+      "Non-custodial automated payment orders on Soneium (Minato Testnet · mUSDC) with atomic 99% / 1% split.",
     url: "https://pay.blockmaker.xyz",
     images: ["https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "PayMaker — Automated Payment Orders",
+    title: "PayMaker — Automated Payment Orders (Minato Testnet · mUSDC)",
     description:
-      "Non-custodial automated USDC payment orders on Soneium with atomic 99% / 1% split.",
+      "Non-custodial automated payment orders on Soneium (Minato Testnet · mUSDC) with atomic 99% / 1% split.",
     images: ["https://pay.blockmaker.xyz/images/paymaker-hero-1200x630.png"],
   },
   other: {

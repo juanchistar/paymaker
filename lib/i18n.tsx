@@ -71,6 +71,7 @@ export interface Translations {
     heroSubtitleStart: string;
     heroSubtitleHighlight: string;
     heroSubtitleEnd: string;
+    mainnetTokenNote: string;
     ctaCreateOrder: string;
     ctaHowItWorks: string;
     statSplitDesc: string;
@@ -258,6 +259,7 @@ export interface Translations {
     errDuplicateTx: string;
     errInvalidProof: string;
     receiptTitle: string;
+    testnetNotice: string;
     receiptOrder: string;
     receiptConcept: string;
     receiptTotal: string;
@@ -273,13 +275,13 @@ export interface Translations {
 export const TRANSLATIONS: Record<Locale, Translations> = {
   es: {
     meta: {
-      landingTitle: "PayMaker — Órdenes de cobro automáticas en USDC",
+      landingTitle: "PayMaker — Órdenes de cobro automáticas (Minato Testnet · mUSDC)",
       dashboardTitle:
-        "Dashboard | PayMaker — Órdenes de cobro automáticas en USDC",
+        "Dashboard | PayMaker — Órdenes de cobro (Minato Testnet · mUSDC)",
       checkoutTitle: (orderId?: string) =>
         orderId
-          ? `Orden ${orderId} | PayMaker — Órdenes de cobro automáticas en USDC`
-          : "Checkout | PayMaker — Órdenes de cobro automáticas en USDC",
+          ? `Orden ${orderId} | PayMaker (Minato Testnet · mUSDC)`
+          : "Checkout | PayMaker (Minato Testnet · mUSDC)",
     },
     nav: {
       howItWorks: "Cómo funciona",
@@ -344,6 +346,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       heroSubtitleHighlight: "99% directo a tu wallet",
       heroSubtitleEnd:
         "y tu sistema recibe recibo digital y webhook al instante.",
+      mainnetTokenNote:
+        "Actualmente en Soneium Minato Testnet (1946) con mUSDC · Soporte futuro para USDC / USDSC en Soneium Mainnet (1868).",
       ctaCreateOrder: "Crear orden en Dashboard",
       ctaHowItWorks: "Cómo funciona",
       statSplitDesc: "Split atómico on-chain",
@@ -592,7 +596,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Este hash de transacción ya fue utilizado en otra orden registrada.",
       errInvalidProof:
         "Falta un txHash válido o una wallet pagadora válida para liquidar la orden.",
-      receiptTitle: "PayMaker — Recibo On-Chain (Soneium Minato)",
+      receiptTitle: "PayMaker — Recibo On-Chain (Soneium Minato Testnet)",
+      testnetNotice: "Solo Testnet · mUSDC no tiene valor monetario real",
       receiptOrder: "Orden",
       receiptConcept: "Concepto",
       receiptTotal: "Total",
@@ -606,13 +611,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
   },
   en: {
     meta: {
-      landingTitle: "PayMaker — Automated Payment Orders in USDC",
+      landingTitle: "PayMaker — Automated Payment Orders (Minato Testnet · mUSDC)",
       dashboardTitle:
-        "Dashboard | PayMaker — Automated Payment Orders in USDC",
+        "Dashboard | PayMaker — Automated Payment Orders (Minato Testnet · mUSDC)",
       checkoutTitle: (orderId?: string) =>
         orderId
-          ? `Order ${orderId} | PayMaker — Automated Payment Orders in USDC`
-          : "Checkout | PayMaker — Automated Payment Orders in USDC",
+          ? `Order ${orderId} | PayMaker (Minato Testnet · mUSDC)`
+          : "Checkout | PayMaker (Minato Testnet · mUSDC)",
     },
     nav: {
       howItWorks: "How it works",
@@ -677,6 +682,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       heroSubtitleHighlight: "99% straight to your wallet",
       heroSubtitleEnd:
         "and your system receives a digital receipt and real-time webhook.",
+      mainnetTokenNote:
+        "Currently on Soneium Minato Testnet (1946) with mUSDC · Future support for USDC / USDSC on Soneium Mainnet (1868).",
       ctaCreateOrder: "Create order in Dashboard",
       ctaHowItWorks: "How it works",
       statSplitDesc: "Atomic on-chain split",
@@ -925,7 +932,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "This transaction hash is already linked to another order.",
       errInvalidProof:
         "A valid txHash and payer wallet are required to settle the order.",
-      receiptTitle: "PayMaker — On-Chain Receipt (Soneium Minato)",
+      receiptTitle: "PayMaker — On-Chain Receipt (Soneium Minato Testnet)",
+      testnetNotice: "Testnet only · mUSDC has no real monetary value",
       receiptOrder: "Order",
       receiptConcept: "Description",
       receiptTotal: "Total",

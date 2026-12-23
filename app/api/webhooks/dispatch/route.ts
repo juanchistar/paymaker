@@ -4,7 +4,7 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import { calculateSplit } from "@/lib/orders";
 import { supabase } from "@/lib/supabase";
-import { SONEIUM_MINATO_CHAIN_ID } from "@/lib/tokens";
+import { getActiveUsdcAddress, SONEIUM_MINATO_CHAIN_ID } from "@/lib/tokens";
 
 interface DispatchBody {
   orderId?: unknown;
@@ -252,6 +252,8 @@ export async function POST(req: NextRequest) {
     merchant_amount: merchantAmount,
     fee_amount: feeAmount,
     token: "mUSDC",
+    token_address: getActiveUsdcAddress() || null,
+    is_testnet: true,
     status: "paid",
     merchant_wallet: row.merchant_wallet,
     payer_wallet: row.payer_wallet ?? null,
